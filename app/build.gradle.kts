@@ -1,0 +1,24 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("com.google.gms.google-services")
+}
+
+android {
+    namespace = "com.example.kaichat"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.example.kaichat"
+        minSdk = 23
+        targetSdk = 35
+        versionCode = 2
+        versionName = "1.0"
+    }
+}
+
+dependencies {
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.google.firebase:firebase-auth:23.1.0")
+    implementation("com.google.firebase:firebase-firestore:25.1.1")
+}
