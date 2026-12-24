@@ -1,4 +1,4 @@
-const firebaseConfig = {
+console.log("KaiChat JS Loaded");const firebaseConfig = {
   apiKey: "AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
   authDomain: "kaichat-bcf0b.firebaseapp.com",
   projectId: "kaichat-bcf0b",
