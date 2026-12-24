@@ -1,17 +1,5 @@
-plugins {id("com.google.gms.google-services")
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
-
-android {
-    namespace = "com.example.kaichat"
-    compileSdk = 35
-
-    defaultConfig {
-        applicationId = "com.example.kaichat"
-        minSdk = 23
-        targetSdk = 35
-        versionCode = 2
-        versionName = "1.0"
-    }
+plugins {
+    id("com.android.application") version "8.7.3" apply false
+    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+    id("com.google.gms.google-services") version "4.4.2" apply false
 }
