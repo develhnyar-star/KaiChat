@@ -1,0 +1,12 @@
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+html, body { width: 100%; height: 100%; }
+body { min-height: 100dvh; display: flex; flex-direction: column; background: #f2f2f2; overflow: hidden; }
+#app-header { background: #0078d7; color: white; text-align: center; padding: 14px 8px; font-size: 18px; font-weight: bold; }
+#chat-box { flex: 1; min-height: 0; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.msg { padding: 9px 11px; border-radius: 12px; font-size: 15px; max-width: 85%; overflow-wrap: anywhere; line-height: 1.35; }
+.received { background: white; align-self: flex-start; border: 1px solid #ddd; }
+.sent { background: #dcf8c6; align-self: flex-end; }
+#input-area { display: flex; gap: 7px; padding: 9px; background: white; border-top: 1px solid #ccc; }
+#msg-input { min-width: 0; flex: 1; padding: 11px; font-size: 15px; border: 1px solid #0078d7; border-radius: 8px; outline: none; }
+#send-button { border: 0; border-radius: 8px; padding: 0 15px; color: white; background: #0078d7; font-weight: bold; }
+#softkeys { display: flex; justify-content: space-between; background: #222; color: white; padding: 7px 12px; font-size: 12px; font-weight: bold; }
