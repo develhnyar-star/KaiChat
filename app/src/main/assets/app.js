@@ -25,15 +25,18 @@ loginBox.innerHTML = `
   <button id="logout">Logout</button>
   <p id="status"></p>
 `;
+
 document.body.insertBefore(loginBox, document.body.firstChild);
 
 const status = document.getElementById("status");
+const emailInput = document.getElementById("email");
+const passwordInput = document.getElementById("password");
 
 document.getElementById("signup").onclick = async () => {
   try {
     await auth.createUserWithEmailAndPassword(
-      email.value.trim(),
-      password.value
+      emailInput.value.trim(),
+      passwordInput.value
     );
     status.textContent = "Account created!";
   } catch (e) {
@@ -44,8 +47,8 @@ document.getElementById("signup").onclick = async () => {
 document.getElementById("login").onclick = async () => {
   try {
     await auth.signInWithEmailAndPassword(
-      email.value.trim(),
-      password.value
+      emailInput.value.trim(),
+      passwordInput.value
     );
     status.textContent = "Login successful!";
   } catch (e) {
@@ -97,13 +100,13 @@ auth.onAuthStateChanged(user => {
 
 async function sendMessage() {
   const user = auth.currentUser;
-  const text = msgInput.value.trim();
+  const messageText = msgInput.value.trim();
 
-  if (!user || !text) return;
+  if (!user || !messageText) return;
 
   try {
     await db.collection("messages").add({
-      text: text,
+      text: messageText,
       uid: user.uid,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
@@ -129,4 +132,5 @@ msgInput.addEventListener("keydown", e => {
   if (e.key === "Enter") {
     e.preventDefault();
     sendMessage();
-  })
+  }
+});
