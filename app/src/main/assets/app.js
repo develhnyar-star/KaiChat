@@ -7,126 +7,194 @@ const firebaseConfig = {
   appId: "1:137479605884:web:71eb51cadca146aed283f9"
 };
 
-firebase.initializeApp(firebaseConfig);
+if (!firebase.apps.length) {
+  firebase.initializeApp(firebaseConfig);
+}
 
 const auth = firebase.auth();
 const db = firebase.firestore();
 
 const chatBox = document.getElementById("chat-box");
 const msgInput = document.getElementById("msg-input");
+const sendButton = document.getElementById("send-button");
 
-const loginBox = document.createElement("div");
-loginBox.innerHTML = `
-  <h3>KaiChat Account</h3>
-  <input id="email" type="email" placeholder="Email">
-  <input id="password" type="password" placeholder="Password">
-  <button id="signup">Create Account</button>
-  <button id="login">Login</button>
-  <button id="logout">Logout</button>
-  <p id="status"></p>
-`;
-document.body.insertBefore(loginBox, document.body.firstChild);
+if (!chatBox || !msgInput || !sendButton) {
+  console.error("KaiChat: Required HTML elements are missing.");
+} else {
 
-const status = document.getElementById("status");
+  const loginBox = document.createElement("div");
 
-document.getElementById("signup").onclick = async () => {
-  try {
-    await auth.createUserWithEmailAndPassword(
-      email.value.trim(),
-      password.value
-    );
-    status.textContent = "Account created!";
-  } catch (e) {
-    status.textContent = e.message;
-  }
-};
+  loginBox.id = "login-box";
 
-document.getElementById("login").onclick = async () => {
-  try {
-    await auth.signInWithEmailAndPassword(
-      email.value.trim(),
-      password.value
-    );
-    status.textContent = "Login successful!";
-  } catch (e) {
-    status.textContent = e.message;
-  }
-};
+  loginBox.innerHTML = `
+    <h3>KaiChat Account</h3>
 
-document.getElementById("logout").onclick = () => auth.signOut();
+    <input id="email" type="email" placeholder="Email">
 
-function addMessage(text, type) {
-  const div = document.createElement("div");
-  div.className = "msg " + type;
-  div.textContent = text;
-  chatBox.appendChild(div);
-  chatBox.scrollTop = chatBox.scrollHeight;
-}
+    <input id="password" type="password" placeholder="Password">
 
-let unsubscribe = null;
+    <button id="signup" type="button">Create Account</button>
 
-auth.onAuthStateChanged(user => {
-  if (unsubscribe) unsubscribe();
+    <button id="login" type="button">Login</button>
 
-  chatBox.innerHTML = "";
+    <button id="logout" type="button">Logout</button>
 
-  if (!user) {
-    status.textContent = "Please login to chat.";
-    return;
-  }
+    <p id="status">Connecting to Firebase...</p>
+  `;
 
-  status.textContent = "Logged in!";
+  document.body.insertBefore(
+    loginBox,
+    document.body.firstChild
+  );
 
-  unsubscribe = db.collection("messages")
-    .orderBy("createdAt", "asc")
-    .limit(100)
-    .onSnapshot(snapshot => {
-      chatBox.innerHTML = "";
+  const emailInput = document.getElementById("email");
+  const passwordInput = document.getElementById("password");
+  const status = document.getElementById("status");
+  const signupButton = document.getElementById("signup");
+  const loginButton = document.getElementById("login");
+  const logoutButton = document.getElementById("logout");
 
-      snapshot.forEach(doc => {
-        const data = doc.data();
-        addMessage(
-          data.text,
-          data.uid === user.uid ? "sent" : "received"
-        );
-      });
-    }, error => {
+  let unsubscribe = null;
+
+  signupButton.addEventListener("click", async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || !password) {
+      status.textContent = "Enter email and password.";
+      return;
+    }
+
+    try {
+      await auth.createUserWithEmailAndPassword(email, password);
+      status.textContent = "Account created successfully!";
+    } catch (error) {
       status.textContent = error.message;
-    });
-});
-
-async function sendMessage() {
-  const user = auth.currentUser;
-  const text = msgInput.value.trim();
-
-  if (!user || !text) return;
-
-  try {
-    await db.collection("messages").add({
-      text: text,
-      uid: user.uid,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-
-    msgInput.value = "";
-  } catch (e) {
-    status.textContent = e.message;
-  }
-}
-
-document.getElementById("send-button")
-  .addEventListener("click", sendMessage);
-
-document.getElementById("softkey-center")
-  .addEventListener("click", sendMessage);
-
-document.getElementById("softkey-left")
-  .addEventListener("click", () => {
-    msgInput.value = "";
+    }
   });
 
-msgInput.addEventListener("keydown", e => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    sendMessage();
-  })
+  loginButton.addEventListener("click", async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || !password) {
+      status.textContent = "Enter email and password.";
+      return;
+    }
+
+    try {
+      await auth.signInWithEmailAndPassword(email, password);
+      status.textContent = "Login successful!";
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+
+  logoutButton.addEventListener("click", async () => {
+    try {
+      await auth.signOut();
+      status.textContent = "Logged out.";
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+
+  function addMessage(text, type) {
+    const div = document.createElement("div");
+
+    div.className = "msg " + type;
+    div.textContent = text;
+
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  auth.onAuthStateChanged(user => {
+
+    if (unsubscribe) {
+      unsubscribe();
+      unsubscribe = null;
+    }
+
+    chatBox.innerHTML = "";
+
+    if (!user) {
+      status.textContent = "Please login to chat.";
+      logoutButton.style.display = "none";
+      return;
+    }
+
+    status.textContent = "Logged in: " + user.email;
+    logoutButton.style.display = "inline-block";
+
+    unsubscribe = db.collection("messages")
+      .orderBy("createdAt", "asc")
+      .limit(100)
+      .onSnapshot(snapshot => {
+
+        chatBox.innerHTML = "";
+
+        snapshot.forEach(doc => {
+          const data = doc.data();
+
+          addMessage(
+            data.text || "",
+            data.uid === user.uid ? "sent" : "received"
+          );
+        });
+
+      }, error => {
+        status.textContent = "Chat error: " + error.message;
+      });
+
+  });
+
+  async function sendMessage() {
+    const user = auth.currentUser;
+    const text = msgInput.value.trim();
+
+    if (!user) {
+      status.textContent = "Please login first.";
+      return;
+    }
+
+    if (!text) return;
+
+    try {
+      await db.collection("messages").add({
+        text: text,
+        uid: user.uid,
+        email: user.email || "",
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      msgInput.value = "";
+
+    } catch (error) {
+      status.textContent = "Send error: " + error.message;
+    }
+  }
+
+  sendButton.addEventListener("click", sendMessage);
+
+  const centerKey = document.getElementById("softkey-center");
+  const leftKey = document.getElementById("softkey-left");
+
+  if (centerKey) {
+    centerKey.addEventListener("click", sendMessage);
+  }
+
+  if (leftKey) {
+    leftKey.addEventListener("click", () => {
+      msgInput.value = "";
+    });
+  }
+
+  msgInput.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+
+}
