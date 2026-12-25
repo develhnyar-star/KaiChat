@@ -11,83 +11,50 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
-    padding: 20px;
+    padding: 16px;
     background: #000;
     color: white;
     font-family: Arial, sans-serif;
 }
 
 .container {
-    width: 100%;
-    max-width: 420px;
-    margin: 35px auto;
+    max-width: 440px;
+    margin: 20px auto;
 }
 
-h1 {
-    text-align: center;
-    color: #2196f3;
-    margin-bottom: 30px;
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 25px;
 }
 
-h2 {
-    text-align: center;
-    margin-bottom: 10px;
-}
+h1 { color: #2196f3; margin: 0; }
 
-p {
-    text-align: center;
-    color: #aaa;
-}
+h2 { text-align: center; }
 
 input {
     width: 100%;
     padding: 14px;
     margin: 9px 0;
+    background: #171717;
     border: 1px solid #444;
     border-radius: 8px;
-    background: #171717;
     color: white;
     font-size: 16px;
-    outline: none;
-}
-
-input:focus {
-    border-color: #2196f3;
-}
-
-.password-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.password-row input {
-    flex: 1;
-    min-width: 0;
-}
-
-.eye {
-    padding: 12px;
-    border: 1px solid #444;
-    border-radius: 8px;
-    background: #222;
-    color: white;
-    font-size: 18px;
 }
 
 button {
     padding: 13px;
-    border: none;
+    border: 0;
     border-radius: 8px;
     background: #0879d1;
     color: white;
-    font-size: 16px;
+    font-size: 15px;
     cursor: pointer;
 }
 
@@ -104,81 +71,138 @@ button {
 
 .text-button {
     display: block;
-    margin: 15px auto;
-    padding: 5px;
+    margin: 12px auto;
     background: transparent;
     color: #2196f3;
 }
 
-.hidden {
-    display: none !important;
+.password-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
 }
+
+.password-row input { flex: 1; min-width: 0; }
+
+.eye {
+    background: #292929;
+    border: 1px solid #444;
+    font-size: 18px;
+}
+
+.hidden { display: none !important; }
 
 #status {
-    color: #ffb74d;
     text-align: center;
+    color: #ffb74d;
     overflow-wrap: anywhere;
-}
-
-#chat-box {
-    height: 300px;
-    overflow-y: auto;
-    background: #151515;
-    border: 1px solid #333;
-    border-radius: 8px;
-    padding: 12px;
     margin: 15px 0;
 }
 
-.message {
+.menu-button {
+    background: #222;
+    font-size: 22px;
+}
+
+#menu-panel {
+    background: #171717;
+    border: 1px solid #333;
+    border-radius: 10px;
     padding: 10px;
-    margin: 8px 0;
-    background: #252525;
-    border-radius: 8px;
+    margin-bottom: 18px;
+}
+
+.menu-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    margin: 5px 0;
+    background: transparent;
+}
+
+.user-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px;
+    margin: 9px 0;
+    background: #171717;
+    border: 1px solid #333;
+    border-radius: 10px;
+}
+
+.avatar {
+    width: 43px;
+    height: 43px;
+    border-radius: 50%;
+    background: #164d78;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+
+.user-info { flex: 1; min-width: 0; }
+
+.user-name {
+    font-weight: bold;
     overflow-wrap: anywhere;
 }
 
-.message small {
-    display: block;
+.user-email {
+    color: #999;
+    font-size: 12px;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+}
+
+.online-dot, .offline-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 5px;
+}
+
+.online-dot { background: #22c55e; }
+.offline-dot { background: #888; }
+
+.status-label {
+    font-size: 12px;
+    margin-top: 5px;
     color: #aaa;
-    margin-bottom: 5px;
 }
 
-.send-row {
-    display: flex;
-    gap: 8px;
-}
-
-.send-row input {
-    flex: 1;
-    min-width: 0;
-}
-
-.send-row button {
-    margin-top: 9px;
+#profile-box {
+    padding: 15px;
+    background: #171717;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
 }
 </style>
 </head>
 
 <body>
-
 <div class="container">
 
-<h1>KaiChat</h1>
+<header>
+    <button class="menu-button hidden" id="menu-button">☰</button>
+    <h1>KaiChat</h1>
+    <button class="hidden" id="logout">Logout</button>
+</header>
 
-<p id="status">Connecting to Firebase...</p>
+<div id="status">Connecting to Firebase...</div>
 
-<!-- LOGIN PAGE -->
-<div id="account-panel">
+<!-- LOGIN -->
+<div id="login-page">
 
     <h2>Login</h2>
-    <p>Login to your KaiChat account.</p>
 
     <input id="email" type="email" placeholder="Email">
 
     <div class="password-row">
         <input id="password" type="password" placeholder="Password">
-        <button class="eye" type="button" id="toggle-password">👁</button>
+        <button class="eye" id="toggle-password" type="button">👁</button>
     </div>
 
     <button class="main-button" id="login">Login</button>
@@ -190,86 +214,73 @@ button {
     <button class="secondary-button" id="open-signup">
         Create Account
     </button>
-
 </div>
 
-<!-- CREATE ACCOUNT PAGE -->
+<!-- SIGNUP -->
 <div id="signup-page" class="hidden">
 
     <h2>Create Account</h2>
-    <p>Create your new KaiChat account.</p>
 
-    <input
-        id="new-username"
-        type="text"
-        placeholder="User Name"
-        maxlength="40"
-    >
-
-    <input
-        id="new-email"
-        type="email"
-        placeholder="Email"
-    >
+    <input id="new-username" placeholder="User Name" maxlength="40">
+    <input id="new-email" type="email" placeholder="Email">
 
     <div class="password-row">
-        <input
-            id="new-password"
-            type="password"
-            placeholder="New Password"
-        >
-        <button
-            class="eye"
-            type="button"
-            id="toggle-new-password"
-        >👁</button>
+        <input id="new-password" type="password" placeholder="New Password">
+        <button class="eye" id="toggle-new-password" type="button">👁</button>
     </div>
 
     <div class="password-row">
-        <input
-            id="confirm-password"
-            type="password"
-            placeholder="Confirm Password"
-        >
-        <button
-            class="eye"
-            type="button"
-            id="toggle-confirm-password"
-        >👁</button>
+        <input id="confirm-password" type="password" placeholder="Confirm Password">
+        <button class="eye" id="toggle-confirm-password" type="button">👁</button>
     </div>
 
-    <button class="main-button" id="create-new-account">
+    <button class="main-button" id="create-account">
         Create Account
     </button>
 
-    <button class="secondary-button" id="back-to-login">
+    <button class="secondary-button" id="back-login">
         Back to Login
     </button>
-
 </div>
 
-<!-- CHAT PAGE -->
-<div id="chat-page" class="hidden">
+<!-- MAIN APP -->
+<div id="app-page" class="hidden">
 
-    <h2>KaiChat</h2>
-
-    <p id="logged-user"></p>
-
-    <h3>Chats</h3>
-
-    <div id="chat-box"></div>
-
-    <div class="send-row">
-        <input id="msg-input" type="text" placeholder="Write a message...">
-        <button id="send-button">Send</button>
+    <div id="menu-panel" class="hidden">
+        <button class="menu-item" id="profile-button">👤 My Profile</button>
+        <button class="menu-item" id="users-button">👥 Users</button>
+        <button class="menu-item" id="settings-button">⚙️ Settings</button>
+        <button class="menu-item" id="menu-logout">↪ Logout</button>
     </div>
 
-    <button class="secondary-button" id="logout">
-        Logout
-    </button>
+    <div id="users-page">
+        <h2>Users</h2>
+        <p style="text-align:center;color:#999">
+            Find KaiChat users
+        </p>
+
+        <div id="users-list">
+            Loading users...
+        </div>
+    </div>
+
+    <div id="profile-page" class="hidden">
+        <h2>My Profile</h2>
+        <div id="profile-box"></div>
+        <button class="secondary-button" id="back-users">
+            Back to Users
+        </button>
+    </div>
+
+    <div id="settings-page" class="hidden">
+        <h2>Settings</h2>
+        <p>Settings will be added here.</p>
+        <button class="secondary-button" id="settings-back">
+            Back to Users
+        </button>
+    </div>
 
 </div>
-
 </div>
 
 <script>
@@ -287,230 +298,341 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
 
-const statusBox = document.getElementById("status");
-const loginPage = document.getElementById("account-panel");
-const signupPage = document.getElementById("signup-page");
-const chatPage = document.getElementById("chat-page");
+const $ = id => document.getElementById(id);
 
-let messagesListener = null;
+let usersListener = null;
+let heartbeatTimer = null;
+let currentUser = null;
 
-function showPage(page) {
-    loginPage.classList.add("hidden");
-    signupPage.classList.add("hidden");
-    chatPage.classList.add("hidden");
+function showPage(id) {
+    ["login-page", "signup-page", "app-page"].forEach(page => {
+        $(page).classList.add("hidden");
+    });
+    $(id).classList.remove("hidden");
+}
 
-    page.classList.remove("hidden");
+function showAppSection(id) {
+    ["users-page", "profile-page", "settings-page"].forEach(page => {
+        $(page).classList.add("hidden");
+    });
+    $(id).classList.remove("hidden");
+    $("menu-panel").classList.add("hidden");
 }
 
 function toggleEye(inputId, buttonId) {
-    const input = document.getElementById(inputId);
-    const button = document.getElementById(buttonId);
-
-    button.addEventListener("click", function () {
-        if (input.type === "password") {
-            input.type = "text";
-        } else {
-            input.type = "password";
-        }
-    });
+    $(buttonId).onclick = () => {
+        $(inputId).type =
+            $(inputId).type === "password" ? "text" : "password";
+    };
 }
 
 toggleEye("password", "toggle-password");
 toggleEye("new-password", "toggle-new-password");
 toggleEye("confirm-password", "toggle-confirm-password");
 
-document.getElementById("open-signup").onclick = function () {
-    showPage(signupPage);
-    statusBox.textContent = "";
+function setStatus(message) {
+    $("status").textContent = message;
+}
+
+$("open-signup").onclick = () => {
+    showPage("signup-page");
+    setStatus("");
 };
 
-document.getElementById("back-to-login").onclick = function () {
-    showPage(loginPage);
-    statusBox.textContent = "";
+$("back-login").onclick = () => {
+    showPage("login-page");
+    setStatus("");
 };
 
 // CREATE ACCOUNT
-document.getElementById("create-new-account").onclick = async function () {
-    const username = document.getElementById("new-username").value.trim();
-    const email = document.getElementById("new-email").value.trim();
-    const password = document.getElementById("new-password").value;
-    const confirmPassword = document.getElementById("confirm-password").value;
+$("create-account").onclick = async () => {
+    const username = $("new-username").value.trim();
+    const email = $("new-email").value.trim();
+    const password = $("new-password").value;
+    const confirm = $("confirm-password").value;
 
-    if (!username || !email || !password || !confirmPassword) {
-        statusBox.textContent = "Please fill in all fields.";
+    if (!username || !email || !password || !confirm) {
+        setStatus("Please fill in all fields.");
         return;
     }
 
     if (password.length < 6) {
-        statusBox.textContent = "Password must be at least 6 characters.";
+        setStatus("Password must be at least 6 characters.");
         return;
     }
 
-    if (password !== confirmPassword) {
-        statusBox.textContent = "Passwords do not match.";
+    if (password !== confirm) {
+        setStatus("Passwords do not match.");
         return;
     }
 
     try {
-        statusBox.textContent = "Creating account...";
+        setStatus("Creating account...");
 
         const result = await auth.createUserWithEmailAndPassword(
-            email,
-            password
+            email, password
         );
 
         await result.user.updateProfile({
             displayName: username
         });
 
-        alert(
-            "Account Created!\nYour KaiChat account has been created successfully."
-        );
+        await db.collection("users").doc(result.user.uid).set({
+            uid: result.user.uid,
+            username: username,
+            email: result.user.email,
+            online: true,
+            lastSeen: firebase.firestore.FieldValue.serverTimestamp(),
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        alert("Account Created Successfully!");
 
     } catch (error) {
-        statusBox.textContent = "Error: " + error.message;
+        setStatus("Error: " + error.message);
     }
 };
 
 // LOGIN
-document.getElementById("login").onclick = async function () {
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
+$("login").onclick = async () => {
+    const email = $("email").value.trim();
+    const password = $("password").value;
 
     if (!email || !password) {
-        statusBox.textContent = "Enter email and password.";
+        setStatus("Enter email and password.");
         return;
     }
 
     try {
-        statusBox.textContent = "Logging in...";
-
+        setStatus("Logging in...");
         await auth.signInWithEmailAndPassword(email, password);
-
     } catch (error) {
-        statusBox.textContent = "Error: " + error.message;
+        setStatus("Login error: " + error.message);
     }
 };
 
 // FORGOT PASSWORD
-document.getElementById("forgot-password").onclick = async function () {
-    const email = document.getElementById("email").value.trim();
+$("forgot-password").onclick = async () => {
+    const email = $("email").value.trim();
 
     if (!email) {
-        statusBox.textContent = "Enter your email first.";
+        setStatus("Enter your email first.");
         return;
     }
 
     try {
         await auth.sendPasswordResetEmail(email);
-        statusBox.textContent = "Password reset email sent.";
+        setStatus("Password reset email sent.");
     } catch (error) {
-        statusBox.textContent = "Error: " + error.message;
+        setStatus("Error: " + error.message);
     }
+};
+
+// CREATE PROFILE FOR OLDER ACCOUNTS
+async function ensureProfile(user) {
+    const ref = db.collection("users").doc(user.uid);
+    const doc = await ref.get();
+
+    if (!doc.exists) {
+        await ref.set({
+            uid: user.uid,
+            username: user.displayName || user.email.split("@")[0],
+            email: user.email,
+            online: true,
+            lastSeen: firebase.firestore.FieldValue.serverTimestamp(),
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+    }
+}
+
+// UPDATE ONLINE STATUS
+async function updatePresence(online) {
+    if (!currentUser) return;
+
+    try {
+        await db.collection("users").doc(currentUser.uid).update({
+            online: online,
+            lastSeen: firebase.firestore.FieldValue.serverTimestamp()
+        });
+    } catch (error) {
+        console.log("Presence update:", error.message);
+    }
+}
+
+function startHeartbeat() {
+    clearInterval(heartbeatTimer);
+
+    updatePresence(true);
+
+    heartbeatTimer = setInterval(() => {
+        if (document.visibilityState === "visible") {
+            updatePresence(true);
+        }
+    }, 30000);
+}
+
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+        updatePresence(false);
+    } else if (currentUser) {
+        updatePresence(true);
+    }
+});
+
+// USERS LIST
+function loadUsers() {
+    if (usersListener) usersListener();
+
+    usersListener = db.collection("users").onSnapshot(snapshot => {
+        const users = [];
+
+        snapshot.forEach(doc => {
+            const data = doc.data();
+
+            if (data.uid !== currentUser.uid) {
+                const lastSeen = data.lastSeen &&
+                    data.lastSeen.toDate
+                    ? data.lastSeen.toDate().getTime()
+                    : 0;
+
+                const isOnline =
+                    data.online === true &&
+                    Date.now() - lastSeen < 90000;
+
+                users.push({
+                    username: data.username || "KaiChat User",
+                    email: data.email || "",
+                    online: isOnline
+                });
+            }
+        });
+
+        users.sort((a, b) => Number(b.online) - Number(a.online));
+
+        const list = $("users-list");
+        list.innerHTML = "";
+
+        if (users.length === 0) {
+            list.textContent = "No other users registered yet.";
+            return;
+        }
+
+        users.forEach(user => {
+            const card = document.createElement("div");
+            card.className = "user-card";
+
+            const avatar = document.createElement("div");
+            avatar.className = "avatar";
+            avatar.textContent = user.username.charAt(0).toUpperCase();
+
+            const info = document.createElement("div");
+            info.className = "user-info";
+
+            const name = document.createElement("div");
+            name.className = "user-name";
+            name.textContent = user.username;
+
+            const email = document.createElement("div");
+            email.className = "user-email";
+            email.textContent = user.email;
+
+            const status = document.createElement("div");
+            status.className = "status-label";
+
+            const dot = document.createElement("span");
+            dot.className = user.online ? "online-dot" : "offline-dot";
+
+            status.appendChild(dot);
+            status.appendChild(
+                document.createTextNode(user.online ? "Online" : "Offline")
+            );
+
+            info.appendChild(name);
+            info.appendChild(email);
+            info.appendChild(status);
+
+            card.appendChild(avatar);
+            card.appendChild(info);
+            list.appendChild(card);
+        });
+
+    }, error => {
+        setStatus("Users error: " + error.message);
+    });
+}
+
+// PROFILE
+$("profile-button").onclick = () => {
+    $("profile-box").textContent =
+        "User Name: " + (currentUser.displayName || "Not set") +
+        "\nEmail: " + currentUser.email;
+
+    showAppSection("profile-page");
+};
+
+$("users-button").onclick = () => showAppSection("users-page");
+$("back-users").onclick = () => showAppSection("users-page");
+$("settings-button").onclick = () => showAppSection("settings-page");
+$("settings-back").onclick = () => showAppSection("users-page");
+
+$("menu-button").onclick = () => {
+    $("menu-panel").classList.toggle("hidden");
 };
 
 // LOGOUT
-document.getElementById("logout").onclick = async function () {
-    try {
-        await auth.signOut();
-    } catch (error) {
-        statusBox.textContent = "Error: " + error.message;
+async function logout() {
+    await updatePresence(false);
+    clearInterval(heartbeatTimer);
+
+    if (usersListener) {
+        usersListener();
+        usersListener = null;
     }
-};
+
+    await auth.signOut();
+}
+
+$("logout").onclick = logout;
+$("menu-logout").onclick = logout;
 
 // AUTH STATE
-auth.onAuthStateChanged(function (user) {
+auth.onAuthStateChanged(async user => {
+    currentUser = user;
+
     if (user) {
-        showPage(chatPage);
+        try {
+            setStatus("Loading your account...");
 
-        const displayName = user.displayName || user.email;
+            await ensureProfile(user);
 
-        document.getElementById("logged-user").textContent =
-            "Logged in: " + displayName;
+            showPage("app-page");
+            showAppSection("users-page");
 
-        statusBox.textContent = "";
+            $("menu-button").classList.remove("hidden");
+            $("logout").classList.remove("hidden");
 
-        loadMessages();
+            startHeartbeat();
+            loadUsers();
+
+            setStatus("");
+        } catch (error) {
+            setStatus("Profile error: " + error.message);
+        }
     } else {
-        if (messagesListener) {
-            messagesListener();
-            messagesListener = null;
+        clearInterval(heartbeatTimer);
+
+        if (usersListener) {
+            usersListener();
+            usersListener = null;
         }
 
-        showPage(loginPage);
-        statusBox.textContent = "";
+        $("menu-button").classList.add("hidden");
+        $("logout").classList.add("hidden");
+
+        showPage("login-page");
+        setStatus("");
     }
 });
-
-// LOAD MESSAGES
-function loadMessages() {
-    if (messagesListener) {
-        messagesListener();
-    }
-
-    messagesListener = db.collection("messages")
-        .orderBy("createdAt", "asc")
-        .onSnapshot(function (snapshot) {
-            const chatBox = document.getElementById("chat-box");
-            chatBox.innerHTML = "";
-
-            snapshot.forEach(function (doc) {
-                const data = doc.data();
-
-                const message = document.createElement("div");
-                message.className = "message";
-
-                const sender = document.createElement("small");
-                sender.textContent = data.email || "User";
-
-                const content = document.createElement("div");
-                content.textContent = data.text || "";
-
-                message.appendChild(sender);
-                message.appendChild(content);
-                chatBox.appendChild(message);
-            });
-
-            chatBox.scrollTop = chatBox.scrollHeight;
-
-        }, function (error) {
-            statusBox.textContent = "Messages error: " + error.message;
-        });
-}
-
-// SEND MESSAGE
-document.getElementById("send-button").onclick = sendMessage;
-
-document.getElementById("msg-input").addEventListener("keydown", function (event) {
-    if (event.key === "Enter") {
-        sendMessage();
-    }
-});
-
-async function sendMessage() {
-    const input = document.getElementById("msg-input");
-    const text = input.value.trim();
-    const user = auth.currentUser;
-
-    if (!text || !user) {
-        return;
-    }
-
-    try {
-        await db.collection("messages").add({
-            text: text,
-            uid: user.uid,
-            email: user.email,
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-
-        input.value = "";
-
-    } catch (error) {
-        statusBox.textContent = "Send error: " + error.message;
-    }
-}
 </script>
-
 </body>
 </html>
