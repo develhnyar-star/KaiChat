@@ -1,3 +1,4 @@
+
 const firebaseConfig = {
   apiKey: "AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
   authDomain: "kaichat-bcf0b.firebaseapp.com",
@@ -13,10 +14,12 @@ const chatBox = $("chat-box");
 const msgInput = $("msg-input");
 const statusEl = $("status");
 const logout = $("logout");
+const accountPanel = $("account-panel");
+const passwordInput = $("password");
 
 function showError(error) {
   statusEl.textContent = "Error: " + error.message;
-  $("account-panel").classList.remove("hidden");
+  accountPanel.classList.remove("hidden");
 }
 
 try {
@@ -28,30 +31,70 @@ try {
   const auth = firebase.auth();
   const db = firebase.firestore();
 
+  // Show / Hide Password
+  $("toggle-password").onclick = () => {
+    const showing = passwordInput.type === "text";
+    passwordInput.type = showing ? "password" : "text";
+
+    $("toggle-password").setAttribute(
+      "aria-label",
+      showing ? "Show password" : "Hide password"
+    );
+  };
+
+  // Create Account
   $("signup").onclick = async () => {
+    const email = $("email").value.trim();
+    const password = passwordInput.value;
+
     try {
-      await auth.createUserWithEmailAndPassword(
-        $("email").value.trim(),
-        $("password").value
-      );
-      $("password").value = "";
+      if (!email || !password) {
+        throw new Error("Enter email and password.");
+      }
+
+      await auth.createUserWithEmailAndPassword(email, password);
+
+      passwordInput.value = "";
+      alert("Account Created!\nYour KaiChat account has been created successfully.");
+
     } catch (error) {
       showError(error);
     }
   };
 
+  // Login
   $("login").onclick = async () => {
     try {
       await auth.signInWithEmailAndPassword(
         $("email").value.trim(),
-        $("password").value
+        passwordInput.value
       );
-      $("password").value = "";
+
+      passwordInput.value = "";
     } catch (error) {
       showError(error);
     }
   };
 
+  // Forgot Password
+  $("forgot-password").onclick = async () => {
+    const email = $("email").value.trim();
+
+    if (!email) {
+      statusEl.textContent = "Please enter your email first.";
+      return;
+    }
+
+    try {
+      await auth.sendPasswordResetEmail(email);
+      statusEl.textContent = "Password reset link sent to your email.";
+      alert("Password reset link sent!");
+    } catch (error) {
+      showError(error);
+    }
+  };
+
+  // Logout
   logout.onclick = async () => {
     try {
       await auth.signOut();
@@ -62,6 +105,7 @@ try {
 
   let unsubscribe = null;
 
+  // Automatic login session
   auth.onAuthStateChanged(user => {
     if (unsubscribe) {
       unsubscribe();
@@ -70,7 +114,7 @@ try {
 
     chatBox.innerHTML = "";
 
-    $("account-panel").classList.toggle("hidden", !!user);
+    accountPanel.classList.toggle("hidden", !!user);
     logout.classList.toggle("hidden", !user);
     msgInput.disabled = !user;
     $("send-button").disabled = !user;
@@ -79,6 +123,8 @@ try {
       statusEl.textContent = "Please login to chat.";
       return;
     }
+
+    statusEl.textContent = "Logged in: " + user.email;
 
     unsubscribe = db.collection("messages")
       .orderBy("createdAt", "asc")
@@ -89,8 +135,10 @@ try {
         snapshot.forEach(doc => {
           const data = doc.data();
           const div = document.createElement("div");
+
           div.className = "msg " +
             (data.uid === user.uid ? "sent" : "received");
+
           div.textContent = data.text;
           chatBox.appendChild(div);
         });
@@ -99,6 +147,7 @@ try {
       }, showError);
   });
 
+  // Send Message
   async function sendMessage() {
     const user = auth.currentUser;
     const message = msgInput.value.trim();
@@ -111,6 +160,7 @@ try {
         uid: user.uid,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
+
       msgInput.value = "";
     } catch (error) {
       showError(error);
@@ -119,6 +169,7 @@ try {
 
   $("send-button").onclick = sendMessage;
   $("softkey-center").onclick = sendMessage;
+
   $("softkey-left").onclick = () => {
     msgInput.value = "";
   };
