@@ -2,23 +2,55 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#0078d7">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075eaa">
 <title>KaiChat</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header id="app-header">KaiChat</header>
-<main id="chat-box" aria-live="polite">
-  <div class="msg received">Hello! Welcome to KaiChat.</div>
-</main>
+
+<header id="app-header">
+  <span>KaiChat</span>
+  <button id="logout" class="small hidden"
+    type="button">Logout</button>
+</header>
+
+<section id="account-panel">
+  <h2>KaiChat Account</h2>
+  <p class="sub">Create an account or sign in.</p>
+
+  <input id="email" type="email"
+    placeholder="Email address">
+
+  <input id="password" type="password"
+    placeholder="Password (6 characters minimum)">
+
+  <div class="auth-actions">
+    <button id="signup" type="button">Create account</button>
+    <button id="login" type="button">Login</button>
+  </div>
+
+  <p id="status">Connecting to Firebase...</p>
+</section>
+
+<main id="chat-box" aria-live="polite"></main>
+
 <footer id="input-area">
-  <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off">
-  <button id="send-button" type="button">Send</button>
+  <input id="msg-input" type="text"
+    placeholder="Type a message..." disabled>
+  <button id="send-button" type="button" disabled>Send</button>
 </footer>
-<div id="softkeys"><span id="softkey-left">Clear</span><span id="softkey-center">SEND</span><span id="softkey-right">Exit</span></div><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+
+<div id="softkeys">
+  <span id="softkey-left">Clear</span>
+  <span id="softkey-center">SEND</span>
+  <span>KaiChat</span>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="app.js"></script>
+
 </body>
 </html>
