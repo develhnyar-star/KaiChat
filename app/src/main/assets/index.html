@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -70,7 +71,6 @@ button{padding:12px;border:0;border-radius:8px;background:#0879d1;color:white;fo
 
 <div id="status">Connecting to Firebase...</div>
 
-<!-- LOGIN -->
 <div id="login-page">
 <h2>Login</h2>
 <input id="email" type="email" placeholder="Email">
@@ -83,7 +83,6 @@ button{padding:12px;border:0;border-radius:8px;background:#0879d1;color:white;fo
 <button class="secondary-button" id="open-signup">Create Account</button>
 </div>
 
-<!-- SIGNUP -->
 <div id="signup-page" class="hidden">
 <h2>Create Account</h2>
 <input id="new-username" placeholder="User Name" maxlength="40">
@@ -100,7 +99,6 @@ button{padding:12px;border:0;border-radius:8px;background:#0879d1;color:white;fo
 <button class="secondary-button" id="back-login">Back to Login</button>
 </div>
 
-<!-- MAIN APP -->
 <div id="app-page" class="hidden">
 
 <div id="menu-panel" class="hidden">
@@ -110,30 +108,25 @@ button{padding:12px;border:0;border-radius:8px;background:#0879d1;color:white;fo
 <button class="menu-item" id="menu-logout">↪ Logout</button>
 </div>
 
-<!-- USERS -->
 <div id="users-page">
 <h2>Users</h2>
 <p style="text-align:center;color:#999">Tap a user to open private chat</p>
 <div id="users-list">Loading users...</div>
 </div>
 
-<!-- PROFILE -->
 <div id="profile-page" class="hidden">
 <h2>My Profile</h2>
 <div id="profile-box" class="profile-box"></div>
 <button class="secondary-button" id="back-users">Back to Users</button>
 </div>
 
-<!-- SETTINGS -->
 <div id="settings-page" class="hidden">
 <h2>Settings</h2>
 <p>Settings will be added here.</p>
 <button class="secondary-button" id="settings-back">Back to Users</button>
 </div>
 
-<!-- PRIVATE CHAT -->
 <div id="chat-page" class="hidden">
-
 <div class="chat-header">
 <div>
 <strong id="chat-name">User</strong>
@@ -162,7 +155,6 @@ button{padding:12px;border:0;border-radius:8px;background:#0879d1;color:white;fo
 </div>
 
 <button class="secondary-button" id="chat-back">Back to Users</button>
-
 </div>
 </div>
 </div>
@@ -238,10 +230,12 @@ if(!username || !email || !password || !confirm){
 setStatus("Please fill in all fields.");
 return;
 }
+
 if(password.length < 6){
 setStatus("Password must be at least 6 characters.");
 return;
 }
+
 if(password !== confirm){
 setStatus("Passwords do not match.");
 return;
@@ -249,6 +243,7 @@ return;
 
 try{
 setStatus("Creating account...");
+
 const result = await auth.createUserWithEmailAndPassword(email,password);
 
 await result.user.updateProfile({displayName:username});
@@ -263,6 +258,7 @@ createdAt:serverTime()
 });
 
 alert("Account Created Successfully!");
+
 }catch(error){
 setStatus("Error: " + error.message);
 }
@@ -289,10 +285,12 @@ setStatus("Login error: " + error.message);
 // FORGOT PASSWORD
 $("forgot-password").onclick = async () => {
 const email = $("email").value.trim();
+
 if(!email){
 setStatus("Enter your email first.");
 return;
 }
+
 try{
 await auth.sendPasswordResetEmail(email);
 setStatus("Password reset email sent.");
@@ -321,6 +319,7 @@ createdAt:serverTime()
 // PRESENCE
 async function updatePresence(online){
 if(!currentUser) return;
+
 try{
 await db.collection("users").doc(currentUser.uid).update({
 online:online,
@@ -336,7 +335,9 @@ clearInterval(heartbeatTimer);
 updatePresence(true);
 
 heartbeatTimer = setInterval(() => {
-if(document.visibilityState === "visible") updatePresence(true);
+if(document.visibilityState === "visible"){
+updatePresence(true);
+}
 },30000);
 }
 
@@ -358,12 +359,15 @@ const users = [];
 snapshot.forEach(doc => {
 const data = doc.data();
 
-if(data.uid !== currentUser.uid){
+// FIX: use document ID if old profile has no uid field.
+const uid = data.uid || doc.id;
+
+if(uid !== currentUser.uid){
 const lastSeen = data.lastSeen && data.lastSeen.toDate
 ? data.lastSeen.toDate().getTime() : 0;
 
 users.push({
-uid:data.uid,
+uid:uid,
 username:data.username || "KaiChat User",
 email:data.email || "",
 online:data.online === true && Date.now()-lastSeen < 90000
@@ -426,14 +430,21 @@ return [uid1,uid2].sort().join("_");
 // OPEN PRIVATE CHAT
 async function openChat(user){
 try{
+if(!currentUser || !currentUser.uid){
+throw new Error("Your login session is missing.");
+}
+
+if(!user || !user.uid){
+throw new Error("Other user's ID is missing. Please refresh users.");
+}
+
 closeMessagesListener();
 
 activeChat = user;
 activeChatId = makeChatId(currentUser.uid,user.uid);
-
 myBlocked = false;
 
-$("chat-name").textContent = user.username;
+$("chat-name").textContent = user.username || "KaiChat User";
 $("chat-presence").textContent = user.online ? "🟢 Online" : "⚪ Offline";
 $("chat-messages").innerHTML = "Loading messages...";
 $("chat-notice").textContent = "";
@@ -441,7 +452,7 @@ $("chat-menu").classList.add("hidden");
 
 showSection("chat-page");
 
-// Remove only this user's hidden-chat marker when reopening.
+// Remove this user's hidden chat marker.
 await db.collection("users")
 .doc(currentUser.uid)
 .collection("hiddenChats")
@@ -449,16 +460,19 @@ await db.collection("users")
 .delete()
 .catch(() => {});
 
-// Create conversation if it doesn't exist.
+// Create conversation only if it does not exist.
 const conversationRef = db.collection("conversations").doc(activeChatId);
-const conversation = await conversationRef.get();
+
+await db.runTransaction(async transaction => {
+const conversation = await transaction.get(conversationRef);
 
 if(!conversation.exists){
-await conversationRef.set({
+transaction.set(conversationRef,{
 participants:[currentUser.uid,user.uid].sort(),
 createdAt:serverTime()
 });
 }
+});
 
 await refreshBlockState();
 listenMessages();
@@ -520,7 +534,7 @@ item.className = "message " +
 (msg.senderId === currentUser.uid ? "mine" : "theirs");
 
 const text = document.createElement("div");
-text.textContent = msg.text;
+text.textContent = msg.text || "";
 
 item.appendChild(text);
 
@@ -545,9 +559,10 @@ setStatus("Message error: " + error.message);
 $("message-form").onsubmit = async event => {
 event.preventDefault();
 
-if(!activeChat || myBlocked) return;
+if(!activeChat || !activeChatId || myBlocked) return;
 
 const text = $("message-input").value.trim();
+
 if(!text) return;
 
 if(text.length > 1000){
@@ -632,6 +647,7 @@ async function reportUser(){
 if(!activeChat) return;
 
 const reason = prompt("Why are you reporting this user?");
+
 if(!reason || !reason.trim()) return;
 
 try{
