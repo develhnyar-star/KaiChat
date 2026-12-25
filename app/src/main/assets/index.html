@@ -1,9 +1,10 @@
+
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#075eaa">
+<meta name="theme-color" content="#000000">
 <title>KaiChat</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,15 +21,33 @@
   <p class="sub">Create an account or sign in.</p>
 
   <input id="email" type="email"
-    placeholder="Email address">
+    placeholder="Email address" autocomplete="email">
 
-  <input id="password" type="password"
-    placeholder="Password (6 characters minimum)">
+  <div class="password-row">
+    <input id="password" type="password"
+      placeholder="Password (6 characters minimum)"
+      autocomplete="current-password">
 
-  <div class="auth-actions">
-    <button id="signup" type="button">Create account</button>
+    <button id="toggle-password" type="button"
+      aria-label="Show password">
+      <svg viewBox="0 0 24 24" width="22" height="22"
+        fill="none" stroke="currentColor"
+        stroke-width="2">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+    </button>
+
     <button id="login" type="button">Login</button>
   </div>
+
+  <button id="forgot-password" type="button">
+    Forgot Password?
+  </button>
+
+  <button id="signup" type="button">
+    Create Account
+  </button>
 
   <p id="status">Connecting to Firebase...</p>
 </section>
@@ -38,7 +57,9 @@
 <footer id="input-area">
   <input id="msg-input" type="text"
     placeholder="Type a message..." disabled>
-  <button id="send-button" type="button" disabled>Send</button>
+  <button id="send-button" type="button" disabled>
+    Send
+  </button>
 </footer>
 
 <div id="softkeys">
