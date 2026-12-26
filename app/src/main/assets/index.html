@@ -59,48 +59,48 @@ input{
 <body>
 
 <div class="container hidden" id="loginPage">
-  <h2>KaiChat Login</h2>
-  <input id="loginEmail" type="email" placeholder="Email">
-  <input id="loginPassword" type="password" placeholder="Password">
-  <button class="full" id="loginBtn">Login</button>
-  <button class="full secondary" id="goSignup">Create New Account</button>
+<h2>KaiChat Login</h2>
+<input id="loginEmail" type="email" placeholder="Email">
+<input id="loginPassword" type="password" placeholder="Password">
+<button class="full" id="loginBtn">Login</button>
+<button class="full secondary" id="goSignup">Create New Account</button>
 </div>
 
 <div class="container hidden" id="signupPage">
-  <h2>Create Account</h2>
-  <input id="signupName" placeholder="Username">
-  <input id="signupEmail" type="email" placeholder="Email">
-  <input id="signupPassword" type="password" placeholder="Password">
-  <input id="confirmPassword" type="password" placeholder="Confirm Password">
-  <button class="full secondary" id="signupBtn">Create Account</button>
-  <button class="full gray" id="backLogin">Back to Login</button>
+<h2>Create Account</h2>
+<input id="signupName" placeholder="Username">
+<input id="signupEmail" type="email" placeholder="Email">
+<input id="signupPassword" type="password" placeholder="Password">
+<input id="confirmPassword" type="password" placeholder="Confirm Password">
+<button class="full secondary" id="signupBtn">Create Account</button>
+<button class="full gray" id="backLogin">Back to Login</button>
 </div>
 
 <div class="container hidden" id="homePage">
-  <h2>KaiChat</h2>
-  <p id="myName"></p>
-  <button class="full" id="usersBtn">All Users</button>
-  <button class="full" id="profileBtn">My Profile</button>
-  <button class="full gray" id="logoutBtn">Logout</button>
+<h2>KaiChat</h2>
+<p id="myName"></p>
+<button class="full" id="usersBtn">All Users</button>
+<button class="full" id="profileBtn">My Profile</button>
+<button class="full gray" id="logoutBtn">Logout</button>
 </div>
 
 <div class="container hidden" id="usersPage">
-  <h2>All Users</h2>
-  <div id="usersList">Loading users...</div>
-  <button class="full gray" id="usersBack">Back</button>
+<h2>All Users</h2>
+<div id="usersList">Loading users...</div>
+<button class="full gray" id="usersBack">Back</button>
 </div>
 
 <div class="container hidden" id="profilePage">
-  <h2>My Profile</h2>
-  <p id="profileName"></p>
-  <p id="profileEmail"></p>
-  <button class="full gray" id="profileBack">Back</button>
+<h2>My Profile</h2>
+<p id="profileName"></p>
+<p id="profileEmail"></p>
+<button class="full gray" id="profileBack">Back</button>
 </div>
 
 <div class="container hidden" id="chatPage">
-  <h2 id="chatTitle">Chat</h2>
-  <p>Chat feature will be added in the next step.</p>
-  <button class="full gray" id="chatBack">Back to Users</button>
+<h2 id="chatTitle">Chat</h2>
+<p>Chat feature will be added next.</p>
+<button class="full gray" id="chatBack">Back to Users</button>
 </div>
 
 <p id="status">Connecting...</p>
@@ -110,14 +110,13 @@ input{
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <script>
-// Apni pehle wali working Firebase config yahan paste karo.
-// apiKey, projectId aur appId ki asli values bilkul wahi rakho.
 const firebaseConfig = {
-  apiKey: "YOUR_EXISTING_API_KEY",
+  apiKey: "AIzaSyDHq7qAAvYM-57NSvk1v87XA3tW7q7HfOY",
   authDomain: "kaichat-bcf0b.firebaseapp.com",
   projectId: "kaichat-bcf0b",
   storageBucket: "kaichat-bcf0b.firebasestorage.app",
-  appId: "YOUR_EXISTING_APP_ID"
+  messagingSenderId: "137479605884",
+  appId: "1:137479605884:android:a19ed6aedf49de49d283f9"
 };
 
 const statusBox = document.getElementById("status");
@@ -148,7 +147,6 @@ try {
   document.getElementById("backLogin").onclick =
     () => showPage("loginPage");
 
-  // Create account
   document.getElementById("signupBtn").onclick = async function(){
     const name = document.getElementById("signupName").value.trim();
     const email = document.getElementById("signupEmail").value.trim();
@@ -174,9 +172,7 @@ try {
     statusBox.textContent = "Creating account...";
 
     try{
-      const result = await auth.createUserWithEmailAndPassword(
-        email,password
-      );
+      const result = await auth.createUserWithEmailAndPassword(email,password);
 
       await result.user.updateProfile({displayName:name});
 
@@ -194,7 +190,6 @@ try {
     }
   };
 
-  // Login
   document.getElementById("loginBtn").onclick = async function(){
     const email = document.getElementById("loginEmail").value.trim();
     const password = document.getElementById("loginPassword").value;
@@ -216,7 +211,6 @@ try {
     }
   };
 
-  // Keep user profile in Firestore
   async function saveUserProfile(user){
     const ref = db.collection("users").doc(user.uid);
     const snap = await ref.get();
@@ -230,11 +224,11 @@ try {
     }
   }
 
-  // Login state
   auth.onAuthStateChanged(async function(user){
     if(user){
       try{
         await saveUserProfile(user);
+
         document.getElementById("myName").textContent =
           "Welcome, " + (user.displayName || user.email);
 
@@ -249,7 +243,8 @@ try {
     }
   });
 
-  // All users
+  let usersListener = null;
+
   document.getElementById("usersBtn").onclick = function(){
     showPage("usersPage");
     loadUsers();
@@ -257,9 +252,12 @@ try {
 
   function loadUsers(){
     const list = document.getElementById("usersList");
+
+    if(usersListener) usersListener();
+
     list.textContent = "Loading users...";
 
-    db.collection("users").onSnapshot(snapshot => {
+    usersListener = db.collection("users").onSnapshot(snapshot => {
       list.innerHTML = "";
 
       const currentUser = auth.currentUser;
@@ -313,21 +311,24 @@ try {
     showPage("chatPage");
   }
 
-  // Profile
   document.getElementById("profileBtn").onclick = async function(){
     const user = auth.currentUser;
     if(!user) return;
 
-    const snap = await db.collection("users").doc(user.uid).get();
-    const data = snap.data() || {};
+    try{
+      const snap = await db.collection("users").doc(user.uid).get();
+      const data = snap.data() || {};
 
-    document.getElementById("profileName").textContent =
-      "Username: " + (data.username || user.displayName || "");
+      document.getElementById("profileName").textContent =
+        "Username: " + (data.username || user.displayName || "");
 
-    document.getElementById("profileEmail").textContent =
-      "Email: " + (data.email || user.email);
+      document.getElementById("profileEmail").textContent =
+        "Email: " + (data.email || user.email);
 
-    showPage("profilePage");
+      showPage("profilePage");
+    }catch(error){
+      statusBox.textContent = error.message;
+    }
   };
 
   document.getElementById("profileBack").onclick =
@@ -340,6 +341,10 @@ try {
     () => showPage("usersPage");
 
   document.getElementById("logoutBtn").onclick = async function(){
+    if(usersListener){
+      usersListener();
+      usersListener = null;
+    }
     await auth.signOut();
     showPage("loginPage");
   };
