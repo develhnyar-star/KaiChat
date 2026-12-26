@@ -7,6 +7,7 @@
 
 <style>
 *{box-sizing:border-box}
+
 body{
  margin:0;
  font-family:Arial,sans-serif;
@@ -14,6 +15,7 @@ body{
  background:linear-gradient(160deg,#8dbbff,#dce8ff 55%,#f3f6ff);
  min-height:100vh;
 }
+
 header{
  background:#0755bd;
  color:white;
@@ -24,6 +26,7 @@ header{
  font-size:20px;
  font-weight:bold;
 }
+
 button{
  border:0;
  border-radius:12px;
@@ -33,6 +36,7 @@ button{
  font-weight:bold;
  cursor:pointer;
 }
+
 input,textarea{
  width:100%;
  padding:13px;
@@ -42,9 +46,17 @@ input,textarea{
  font-size:15px;
  background:white;
 }
+
 textarea{resize:vertical}
-.page{display:none;padding:18px;padding-bottom:85px}
+
+.page{
+ display:none;
+ padding:18px;
+ padding-bottom:85px;
+}
+
 .active{display:block}
+
 .card{
  background:white;
  padding:16px;
@@ -52,9 +64,11 @@ textarea{resize:vertical}
  border-radius:18px;
  box-shadow:0 3px 12px #173b7a20;
 }
+
 .center{text-align:center}
 .blue{color:#0755bd}
 .small{font-size:13px;color:#68758c}
+
 .avatar{
  width:85px;
  height:85px;
@@ -62,8 +76,15 @@ textarea{resize:vertical}
  object-fit:cover;
  background:#dce7ff;
 }
-.userrow{display:flex;align-items:center;gap:12px}
+
+.userrow{
+ display:flex;
+ align-items:center;
+ gap:12px;
+}
+
 .userrow button{margin-left:auto}
+
 .bottom{
  position:fixed;
  bottom:0;
@@ -76,39 +97,99 @@ textarea{resize:vertical}
  border-radius:20px 20px 0 0;
  box-shadow:0 -3px 12px #00000015;
 }
+
 .bottom button{
  background:white;
  color:#42516d;
  padding:8px 5px;
  font-size:12px;
 }
+
 .hidden{display:none!important}
+
+/* CHAT SCREEN */
+
+body:has(#chat.active) > header{
+ display:none;
+}
+
 #chat{
  background-color:#e8efff;
- background-image:radial-gradient(#b9ccef 1.5px,transparent 1.5px);
+ background-image:radial-gradient(
+ #b9ccef 1.5px,transparent 1.5px
+ );
  background-size:24px 24px;
- min-height:90vh;
- padding-bottom:18px;
 }
-#messages{
- height:55vh;
- overflow-y:auto;
+
+#chat.active{
+ display:flex;
+ flex-direction:column;
+ height:100dvh;
+ min-height:0;
+ padding:0;
+}
+
+#chat header{
+ margin:0;
+ padding:14px;
+ border-radius:0 0 18px 18px;
+ flex-shrink:0;
+}
+
+#chat header button{
  background:transparent;
- border-radius:12px;
- padding:12px;
+ font-size:22px;
 }
+
+#chatName{
+ flex:1;
+ margin-left:12px;
+}
+
+#messages{
+ flex:1;
+ min-height:0;
+ overflow-y:auto;
+ display:flex;
+ flex-direction:column;
+ padding:14px;
+ gap:8px;
+}
+
 .msg{
- padding:11px 14px;
- border-radius:16px;
- margin:8px 0;
+ padding:12px 15px;
+ border-radius:18px 18px 18px 4px;
  max-width:80%;
  background:white;
  overflow-wrap:anywhere;
  box-shadow:0 2px 5px #00000015;
+ align-self:flex-start;
 }
+
 .mine{
  background:#b9d5ff;
- margin-left:auto;
+ align-self:flex-end;
+ border-radius:18px 18px 4px 18px;
+}
+
+.chatComposer{
+ display:flex;
+ gap:8px;
+ padding:8px 12px;
+ background:white;
+ align-items:center;
+ flex-shrink:0;
+}
+
+.chatComposer input{
+ flex:1;
+ min-width:0;
+ border-radius:24px;
+ background:#f0f4ff;
+}
+
+.chatComposer button{
+ border-radius:24px;
 }
 </style>
 </head>
@@ -131,7 +212,8 @@ textarea{resize:vertical}
   <input id="loginPassword" type="password" placeholder="Password">
   <button style="width:100%" onclick="login()">Login</button>
   <p class="center">OR</p>
-  <button style="width:100%;background:#078c50" onclick="go('signup')">Create New Account</button>
+  <button style="width:100%;background:#078c50"
+   onclick="go('signup')">Create New Account</button>
  </div>
 </section>
 
@@ -142,7 +224,9 @@ textarea{resize:vertical}
   <input id="newEmail" type="email" placeholder="Email">
   <input id="newPassword" type="password" placeholder="Password">
   <button style="width:100%" onclick="signup()">Create Account</button>
-  <p class="center" onclick="go('login')">Already have an account? Login</p>
+  <p class="center" onclick="go('login')">
+   Already have an account? Login
+  </p>
  </div>
 </section>
 
@@ -164,7 +248,7 @@ textarea{resize:vertical}
 
 <section id="chats" class="page">
  <h2>Your Chats</h2>
- <div id="chatList">Your chats will appear here.</div>
+ <div id="chatList"></div>
 </section>
 
 <section id="userProfile" class="page">
@@ -209,15 +293,15 @@ textarea{resize:vertical}
 </section>
 
 <section id="chat" class="page">
- <header style="margin:-18px -18px 15px">
-  <span onclick="go('users')">←</span>
+ <header>
+  <span onclick="go('users')" style="cursor:pointer">←</span>
   <span id="chatName">Chat</span>
   <button onclick="userOptions()">⋮</button>
  </header>
 
  <div id="messages"></div>
 
- <div style="display:flex;gap:6px;margin-top:10px">
+ <div class="chatComposer">
   <input id="messageInput" placeholder="Type a message...">
   <button onclick="sendMessage()">Send</button>
  </div>
@@ -236,7 +320,7 @@ textarea{resize:vertical}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <script>
-const firebaseConfig = {
+const firebaseConfig={
  apiKey:"AIzaSyDHq7qAAvYM-57NSvk1v87XA3tW7q7HfOY",
  authDomain:"kaichat-bcf0b.firebaseapp.com",
  projectId:"kaichat-bcf0b",
@@ -258,12 +342,20 @@ let selectedPic="";
 function go(page){
  if(!currentUser && !['login','signup'].includes(page))return;
 
- document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.querySelectorAll('.page').forEach(p=>
+  p.classList.remove('active'));
+
  document.getElementById(page).classList.add('active');
 
  document.getElementById('bottom').classList.toggle(
-  'hidden',!currentUser || ['login','signup','chat','userProfile'].includes(page)
+  'hidden',!currentUser ||
+  ['login','signup','chat','userProfile'].includes(page)
  );
+
+ if(page!=='chat' && unsubscribeMessages){
+  unsubscribeMessages();
+  unsubscribeMessages=null;
+ }
 
  if(page==='users')loadUsers();
  if(page==='profile')showProfile();
@@ -301,11 +393,12 @@ async function login(){
 }
 
 function logout(){
- auth.signOut();
+ auth.signOut().catch(e=>alert(e.message));
 }
 
 auth.onAuthStateChanged(async user=>{
  currentUser=user;
+
  if(user){
   try{
    const ref=db.collection('users').doc(user.uid);
@@ -319,6 +412,7 @@ auth.onAuthStateChanged(async user=>{
      photoURL:''
     });
    }
+
    go('home');
   }catch(e){alert(e.message)}
  }else{
@@ -370,6 +464,7 @@ async function loadUsers(){
      showUserProfile();
     }
    };
+
    box.appendChild(div);
   });
 
@@ -408,7 +503,6 @@ async function userOptions(){
     });
 
    alert('User blocked successfully');
-   if(unsubscribeMessages)unsubscribeMessages();
    go('users');
   }catch(e){alert('Block failed: '+e.message)}
  }
@@ -469,6 +563,7 @@ async function saveProfile(){
    username:document.getElementById('editName').value.trim(),
    bio:document.getElementById('editBio').value.trim()
   });
+
   alert('Profile saved');
   go('profile');
  }catch(e){alert(e.message)}
@@ -482,6 +577,7 @@ async function openChat(){
  if(!selectedUser||!currentUser)return;
 
  currentChat=makeChatId(currentUser.uid,selectedUser.id);
+
  document.getElementById('chatName').textContent=
   selectedUser.username||'Chat';
 
@@ -512,6 +608,7 @@ async function openChat(){
 
    box.scrollTop=box.scrollHeight;
   },e=>alert(e.message));
+
  }catch(e){alert(e.message)}
 }
 
@@ -528,6 +625,7 @@ async function sendMessage(){
     senderId:currentUser.uid,
     createdAt:firebase.firestore.FieldValue.serverTimestamp()
    });
+
   input.value='';
  }catch(e){alert(e.message)}
 }
