@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,140 +9,126 @@
 <style>
 *{box-sizing:border-box}
 body{
-  margin:0;
-  background:#000;
-  color:white;
+  margin:0;background:#fff;color:#173d78;
   font-family:Arial,sans-serif;
 }
-.container{
-  max-width:420px;
-  margin:auto;
-  padding:24px;
+header{
+  background:#0866c5;color:white;
+  padding:18px;display:flex;align-items:center;
+  gap:25px;font-size:25px;font-weight:bold;
 }
-.logo,h1,.tagline,.or{text-align:center}
-.logo{font-size:55px}
-h1{font-size:42px;margin:8px 0}
-h1 span{color:#008cff}
-.tagline{color:#aaa;margin-bottom:28px}
+.back{
+  background:transparent;color:white;
+  width:auto;padding:5px;font-size:30px;
+}
+.page{padding:22px;max-width:480px;margin:auto}
+.logo{text-align:center;font-size:75px;margin-top:10px}
+h1{text-align:center;color:#064db5;font-size:32px}
+.subtitle{text-align:center;color:#405779;font-size:17px}
 .field{
-  display:flex;
-  align-items:center;
-  border:2px solid #008cff;
-  border-radius:16px;
-  padding:12px;
-  margin:14px 0;
-  gap:10px;
+  display:flex;align-items:center;
+  background:#f1f4fc;border:2px solid #d1d9ed;
+  border-radius:18px;padding:14px;
+  margin:16px 0;gap:10px;
 }
-input{
-  background:transparent;
-  color:white;
-  border:0;
-  outline:0;
-  font-size:16px;
-  width:100%;
-  min-width:0;
+.field input{
+  width:100%;min-width:0;border:0;outline:0;
+  background:transparent;font-size:17px;color:#173d78;
 }
-button{
-  width:100%;
-  padding:15px;
-  border:0;
-  border-radius:24px;
-  font-size:17px;
-  font-weight:bold;
-  cursor:pointer;
+.eye{
+  width:auto;background:transparent;
+  color:#173d78;padding:5px;font-size:20px;
 }
 .primary{
-  background:linear-gradient(90deg,#00aaff,#0055ff);
-  color:white;
+  width:100%;padding:17px;border:0;
+  border-radius:18px;background:#0869e8;
+  color:white;font-size:20px;font-weight:bold;
+  margin-top:10px;
 }
-.outline{
-  background:black;
-  color:white;
-  border:2px solid #008cff;
+.success{
+  display:none;background:#d9f8df;color:#087b24;
+  border:2px solid #b4e8c1;border-radius:18px;
+  padding:16px;text-align:center;
+  font-weight:bold;margin-top:20px;
 }
-.google{background:white;color:#222}
-.eye{
-  width:auto;
-  padding:4px;
-  background:transparent;
-  color:white;
-}
-.link{
-  background:transparent;
-  color:#00aaff;
-  padding:8px;
-  text-align:right;
-}
-.or{color:#999;margin:14px}
-#status{color:#7ccaff;text-align:center}
+.status{text-align:center;color:#d22;margin-top:12px}
 [hidden]{display:none!important}
-#chat-box{
-  height:50vh;
-  overflow:auto;
-  padding:12px;
-  border:1px solid #333;
-  border-radius:12px;
-}
-.msg{
-  padding:10px;
-  margin:8px 0;
-  border-radius:12px;
-  background:#222;
-  overflow-wrap:anywhere;
-}
-.sent{background:#0055aa;text-align:right}
 </style>
 </head>
 
 <body>
-<div class="container">
 
-<div class="logo">💬</div>
-<h1>Kai<span>Chat</span></h1>
-<div class="tagline">Connect • Chat • Share</div>
+<header>
+  <button class="back" id="back">←</button>
+  <span>KaiChat</span>
+</header>
 
-<div id="auth-screen">
-  <div id="username-field" class="field" hidden>
+<!-- LOGIN PAGE -->
+<div class="page" id="loginPage">
+  <div class="logo">💬</div>
+  <h1>Welcome to KaiChat</h1>
+  <p class="subtitle">Login to continue chatting</p>
+
+  <div class="field">
+    <input id="loginEmail" type="email" placeholder="Email Address">
+  </div>
+
+  <div class="field">
+    <input id="loginPassword" type="password" placeholder="Password">
+    <button class="eye" onclick="toggleEye('loginPassword')">👁</button>
+  </div>
+
+  <button class="primary" id="loginBtn">Login</button>
+  <button class="primary" id="openSignup">Create New Account</button>
+</div>
+
+<!-- CREATE ACCOUNT PAGE -->
+<div class="page" id="signupPage" hidden>
+  <div class="logo">💬</div>
+  <h1>Create New Account</h1>
+  <p class="subtitle">Join KaiChat and start chatting</p>
+
+  <div class="field">
+    <span>👤</span>
     <input id="username" placeholder="Username">
   </div>
 
   <div class="field">
-    <input id="email" type="email" placeholder="Email Address">
+    <span>✉️</span>
+    <input id="signupEmail" type="email" placeholder="Email Address">
   </div>
 
   <div class="field">
-    <input id="password" type="password" placeholder="Password">
-    <button class="eye" type="button"
-      onclick="toggleEye('password')">👁</button>
+    <span>🔒</span>
+    <input id="signupPassword" type="password" placeholder="Password">
+    <button class="eye" onclick="toggleEye('signupPassword')">👁</button>
   </div>
 
-  <div id="confirm-field" class="field" hidden>
-    <input id="confirm" type="password" placeholder="Confirm Password">
-    <button class="eye" type="button"
-      onclick="toggleEye('confirm')">👁</button>
-  </div>
-
-  <button id="forgot" class="link">Forgot Password?</button>
-  <button id="login" class="primary">Login</button>
-
-  <div class="or">──── or ────</div>
-  <button id="create" class="outline">Create New Account</button>
-
-  <div class="or">──── or ────</div>
-  <button id="google" class="google">Continue with Google</button>
-</div>
-
-<div id="chat-screen" hidden>
-  <p id="user-info"></p>
-  <button id="logout" class="outline">Logout</button>
-  <div id="chat-box"></div>
   <div class="field">
-    <input id="msg-input" placeholder="Type a message">
+    <span>🔒</span>
+    <input id="confirmPassword" type="password" placeholder="Confirm Password">
+    <button class="eye" onclick="toggleEye('confirmPassword')">👁</button>
   </div>
-  <button id="send" class="primary">Send</button>
+
+  <button class="primary" id="createBtn">Create Account</button>
+
+  <div class="success" id="success">
+    ✓ Account created successfully!
+  </div>
+
+  <p class="status" id="signupStatus"></p>
 </div>
 
-<p id="status"></p>
+<!-- CHAT PAGE -->
+<div class="page" id="chatPage" hidden>
+  <h1>KaiChat</h1>
+  <p id="userInfo"></p>
+  <button class="primary" id="logoutBtn">Logout</button>
+  <div id="messages"></div>
+  <div class="field">
+    <input id="messageInput" placeholder="Write a message">
+  </div>
+  <button class="primary" id="sendBtn">Send</button>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -149,170 +136,133 @@ button{
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <script>
-const el = id => document.getElementById(id);
-const statusBox = el("status");
-let signup = false;
-let unsubscribe = null;
-
 function toggleEye(id){
-  const p = el(id);
-  p.type = p.type === "password" ? "text" : "password";
+  const input=document.getElementById(id);
+  input.type=input.type==="password"?"text":"password";
 }
 
-el("create").onclick = () => {
-  signup = !signup;
-  el("username-field").hidden = !signup;
-  el("confirm-field").hidden = !signup;
-  el("forgot").hidden = signup;
-  el("login").textContent = signup ? "Create Account" : "Login";
-  el("create").textContent = signup ? "Back to Login" : "Create New Account";
-  statusBox.textContent = "";
+/* Apni purani Firebase configuration yahan paste karo */
+const firebaseConfig = {
+  apiKey: "YOUR_EXISTING_API_KEY",
+  authDomain: "kaichat-bcf0b.firebaseapp.com",
+  projectId: "kaichat-bcf0b",
+  storageBucket: "kaichat-bcf0b.firebasestorage.app",
+  messagingSenderId: "YOUR_EXISTING_SENDER_ID",
+  appId: "YOUR_EXISTING_APP_ID"
 };
 
-el("google").onclick = () => {
-  statusBox.textContent = "Google login abhi configure nahi hua.";
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+const db=firebase.firestore();
+
+const loginPage=document.getElementById("loginPage");
+const signupPage=document.getElementById("signupPage");
+const chatPage=document.getElementById("chatPage");
+
+function showPage(page){
+  loginPage.hidden=page!=="login";
+  signupPage.hidden=page!=="signup";
+  chatPage.hidden=page!=="chat";
+}
+
+document.getElementById("openSignup").onclick=()=>{
+  document.getElementById("success").style.display="none";
+  document.getElementById("signupStatus").textContent="";
+  showPage("signup");
 };
 
-if(typeof firebase === "undefined"){
-  statusBox.textContent = "Firebase load nahi hua. Internet check karo.";
-}else{
-  firebase.initializeApp({
-    apiKey:"AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
-    authDomain:"kaichat-bcf0b.firebaseapp.com",
-    projectId:"kaichat-bcf0b",
-    storageBucket:"kaichat-bcf0b.firebasestorage.app",
-    messagingSenderId:"137479605884",
-    appId:"1:137479605884:web:71eb51cadca146aed283f9"
-  });
+document.getElementById("back").onclick=()=>{
+  showPage("login");
+};
 
-  const auth = firebase.auth();
-  const db = firebase.firestore();
+document.getElementById("createBtn").onclick=async()=>{
+  const name=document.getElementById("username").value.trim();
+  const email=document.getElementById("signupEmail").value.trim();
+  const password=document.getElementById("signupPassword").value;
+  const confirm=document.getElementById("confirmPassword").value;
+  const status=document.getElementById("signupStatus");
+  const success=document.getElementById("success");
 
-  el("login").onclick = async () => {
-    const email = el("email").value.trim();
-    const password = el("password").value;
-    const name = el("username").value.trim();
+  success.style.display="none";
+  status.textContent="";
 
-    if(!email || !password){
-      statusBox.textContent = "Email aur password likho.";
-      return;
-    }
-
-    if(signup && (!name || password !== el("confirm").value)){
-      statusBox.textContent = "Username aur matching passwords likho.";
-      return;
-    }
-
-    el("login").disabled = true;
-    try{
-      if(signup){
-        const result = await auth.createUserWithEmailAndPassword(email,password);
-        await result.user.updateProfile({displayName:name});
-        el("user-info").textContent = name;
-      }else{
-        await auth.signInWithEmailAndPassword(email,password);
-      }
-      el("password").value = "";
-      el("confirm").value = "";
-    }catch(e){
-      statusBox.textContent = e.message;
-    }finally{
-      el("login").disabled = false;
-    }
-  };
-
-  el("forgot").onclick = async () => {
-    const email = el("email").value.trim();
-    if(!email){
-      statusBox.textContent = "Pehle email likho.";
-      return;
-    }
-    try{
-      await auth.sendPasswordResetEmail(email);
-      statusBox.textContent = "Reset request sent. Email check karo.";
-    }catch(e){
-      statusBox.textContent = e.message;
-    }
-  };
-
-  el("logout").onclick = async () => {
-    try{
-      await auth.signOut();
-    }catch(e){
-      statusBox.textContent = e.message;
-    }
-  };
-
-  auth.onAuthStateChanged(user => {
-    if(unsubscribe){
-      unsubscribe();
-      unsubscribe = null;
-    }
-
-    el("auth-screen").hidden = !!user;
-    el("chat-screen").hidden = !user;
-    el("chat-box").innerHTML = "";
-    statusBox.textContent = "";
-
-    if(!user) return;
-
-    el("user-info").textContent = user.displayName || user.email;
-
-    unsubscribe = db.collection("messages")
-      .orderBy("createdAt","desc")
-      .limit(100)
-      .onSnapshot(snapshot => {
-        const box = el("chat-box");
-        box.innerHTML = "";
-
-        snapshot.docs.slice().reverse().forEach(doc => {
-          const data = doc.data();
-          const div = document.createElement("div");
-          div.className = "msg " + (data.uid === user.uid ? "sent" : "received");
-          div.textContent = data.text || "";
-          box.appendChild(div);
-        });
-
-        box.scrollTop = box.scrollHeight;
-      },e => {
-        statusBox.textContent = e.message;
-      });
-  });
-
-  async function sendMessage(){
-    const user = auth.currentUser;
-    const message = el("msg-input").value.trim();
-
-    if(!user || !message) return;
-    if(message.length > 1000){
-      statusBox.textContent = "Message 1000 characters se chhota rakho.";
-      return;
-    }
-
-    el("send").disabled = true;
-    try{
-      await db.collection("messages").add({
-        text:message,
-        uid:user.uid,
-        createdAt:firebase.firestore.FieldValue.serverTimestamp()
-      });
-      el("msg-input").value = "";
-      statusBox.textContent = "";
-    }catch(e){
-      statusBox.textContent = e.message;
-    }finally{
-      el("send").disabled = false;
-    }
+  if(!name||!email||!password||!confirm){
+    status.textContent="Please fill all boxes.";
+    return;
   }
 
-  el("send").onclick = sendMessage;
-  el("msg-input").onkeydown = e => {
-    if(e.key === "Enter"){
-      e.preventDefault();
-      sendMessage();
-    }
-  };
-}
+  if(password.length<6){
+    status.textContent="Password must be at least 6 characters.";
+    return;
+  }
+
+  if(password!==confirm){
+    status.textContent="Passwords do not match.";
+    return;
+  }
+
+  const btn=document.getElementById("createBtn");
+  btn.disabled=true;
+
+  try{
+    const result=await auth.createUserWithEmailAndPassword(email,password);
+    await result.user.updateProfile({displayName:name});
+    await auth.signOut();
+
+    success.style.display="block";
+    status.textContent="";
+    document.getElementById("username").value="";
+    document.getElementById("signupEmail").value="";
+    document.getElementById("signupPassword").value="";
+    document.getElementById("confirmPassword").value="";
+  }catch(error){
+    status.textContent=error.message;
+  }finally{
+    btn.disabled=false;
+  }
+};
+
+document.getElementById("loginBtn").onclick=async()=>{
+  const email=document.getElementById("loginEmail").value.trim();
+  const password=document.getElementById("loginPassword").value;
+
+  try{
+    await auth.signInWithEmailAndPassword(email,password);
+  }catch(error){
+    alert(error.message);
+  }
+};
+
+document.getElementById("logoutBtn").onclick=()=>auth.signOut();
+
+auth.onAuthStateChanged(user=>{
+  if(user){
+    showPage("chat");
+    document.getElementById("userInfo").textContent=
+      user.displayName||user.email;
+  }else{
+    showPage("login");
+  }
+});
+
+document.getElementById("sendBtn").onclick=async()=>{
+  const user=auth.currentUser;
+  const input=document.getElementById("messageInput");
+  const text=input.value.trim();
+
+  if(!user||!text)return;
+
+  try{
+    await db.collection("messages").add({
+      text:text,
+      uid:user.uid,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    input.value="";
+  }catch(error){
+    alert(error.message);
+  }
+};
 </script>
 </body>
 </html>
