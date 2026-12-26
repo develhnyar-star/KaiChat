@@ -1,34 +1,118 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KaiChat</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial;background:#f3f6ff;color:#17233e}
-header{background:#0755bd;color:white;padding:16px;display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:bold}
-button{border:0;border-radius:10px;padding:12px;background:#0755bd;color:white;font-weight:bold;cursor:pointer}
-input,textarea{width:100%;padding:13px;margin:7px 0;border:1px solid #d9e1f5;border-radius:10px;font-size:15px}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ color:#17233e;
+ background:linear-gradient(160deg,#8dbbff,#dce8ff 55%,#f3f6ff);
+ min-height:100vh;
+}
+header{
+ background:#0755bd;
+ color:white;
+ padding:16px;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ font-size:20px;
+ font-weight:bold;
+}
+button{
+ border:0;
+ border-radius:12px;
+ padding:12px;
+ background:#0755bd;
+ color:white;
+ font-weight:bold;
+ cursor:pointer;
+}
+input,textarea{
+ width:100%;
+ padding:13px;
+ margin:7px 0;
+ border:1px solid #d9e1f5;
+ border-radius:12px;
+ font-size:15px;
+ background:white;
+}
 textarea{resize:vertical}
 .page{display:none;padding:18px;padding-bottom:85px}
 .active{display:block}
-.card{background:white;padding:16px;margin:12px 0;border-radius:15px;box-shadow:0 2px 10px #dce4f5}
+.card{
+ background:white;
+ padding:16px;
+ margin:12px 0;
+ border-radius:18px;
+ box-shadow:0 3px 12px #173b7a20;
+}
 .center{text-align:center}
 .blue{color:#0755bd}
 .small{font-size:13px;color:#68758c}
-.avatar{width:85px;height:85px;border-radius:50%;object-fit:cover;background:#dce7ff}
+.avatar{
+ width:85px;
+ height:85px;
+ border-radius:50%;
+ object-fit:cover;
+ background:#dce7ff;
+}
 .userrow{display:flex;align-items:center;gap:12px}
 .userrow button{margin-left:auto}
-.bottom{position:fixed;bottom:0;left:0;width:100%;background:white;display:flex;justify-content:space-around;padding:10px 2px;border-top:1px solid #ddd}
-.bottom button{background:white;color:#42516d;padding:8px 5px;font-size:12px}
+.bottom{
+ position:fixed;
+ bottom:0;
+ left:0;
+ width:100%;
+ background:white;
+ display:flex;
+ justify-content:space-around;
+ padding:10px 2px;
+ border-radius:20px 20px 0 0;
+ box-shadow:0 -3px 12px #00000015;
+}
+.bottom button{
+ background:white;
+ color:#42516d;
+ padding:8px 5px;
+ font-size:12px;
+}
 .hidden{display:none!important}
-#messages{height:55vh;overflow-y:auto;background:#eef3ff;border-radius:12px;padding:12px}
-.msg{padding:11px 14px;border-radius:14px;margin:8px 0;max-width:80%;background:white;overflow-wrap:anywhere}
-.mine{background:#cfe0ff;margin-left:auto}
+#chat{
+ background-color:#e8efff;
+ background-image:radial-gradient(#b9ccef 1.5px,transparent 1.5px);
+ background-size:24px 24px;
+ min-height:90vh;
+ padding-bottom:18px;
+}
+#messages{
+ height:55vh;
+ overflow-y:auto;
+ background:transparent;
+ border-radius:12px;
+ padding:12px;
+}
+.msg{
+ padding:11px 14px;
+ border-radius:16px;
+ margin:8px 0;
+ max-width:80%;
+ background:white;
+ overflow-wrap:anywhere;
+ box-shadow:0 2px 5px #00000015;
+}
+.mine{
+ background:#b9d5ff;
+ margin-left:auto;
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -130,7 +214,9 @@ textarea{resize:vertical}
   <span id="chatName">Chat</span>
   <button onclick="userOptions()">⋮</button>
  </header>
+
  <div id="messages"></div>
+
  <div style="display:flex;gap:6px;margin-top:10px">
   <input id="messageInput" placeholder="Type a message...">
   <button onclick="sendMessage()">Send</button>
@@ -151,12 +237,12 @@ textarea{resize:vertical}
 
 <script>
 const firebaseConfig = {
- apiKey: "AIzaSyDHq7qAAvYM-57NSvk1v87XA3tW7q7HfOY",
- authDomain: "kaichat-bcf0b.firebaseapp.com",
- projectId: "kaichat-bcf0b",
- storageBucket: "kaichat-bcf0b.firebasestorage.app",
- messagingSenderId: "137479605884",
- appId: "1:137479605884:android:a19ed6aedf49de49d283f9"
+ apiKey:"AIzaSyDHq7qAAvYM-57NSvk1v87XA3tW7q7HfOY",
+ authDomain:"kaichat-bcf0b.firebaseapp.com",
+ projectId:"kaichat-bcf0b",
+ storageBucket:"kaichat-bcf0b.firebasestorage.app",
+ messagingSenderId:"137479605884",
+ appId:"1:137479605884:android:a19ed6aedf49de49d283f9"
 };
 
 firebase.initializeApp(firebaseConfig);
@@ -170,11 +256,15 @@ let unsubscribeMessages=null;
 let selectedPic="";
 
 function go(page){
+ if(!currentUser && !['login','signup'].includes(page))return;
+
  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
  document.getElementById(page).classList.add('active');
+
  document.getElementById('bottom').classList.toggle(
   'hidden',!currentUser || ['login','signup','chat','userProfile'].includes(page)
  );
+
  if(page==='users')loadUsers();
  if(page==='profile')showProfile();
  if(page==='edit')loadEdit();
@@ -185,11 +275,16 @@ async function signup(){
  const name=document.getElementById('newName').value.trim();
  const email=document.getElementById('newEmail').value.trim();
  const password=document.getElementById('newPassword').value;
+
  if(!name||!email||!password)return alert('Fill all fields');
+
  try{
   const result=await auth.createUserWithEmailAndPassword(email,password);
   await db.collection('users').doc(result.user.uid).set({
-   username:name,email:email,bio:'',photoURL:'',
+   username:name,
+   email:email,
+   bio:'',
+   photoURL:'',
    createdAt:firebase.firestore.FieldValue.serverTimestamp()
   });
   alert('Account created successfully');
@@ -215,30 +310,41 @@ auth.onAuthStateChanged(async user=>{
   try{
    const ref=db.collection('users').doc(user.uid);
    const snap=await ref.get();
+
    if(!snap.exists){
-    await ref.set({username:user.email.split('@')[0],email:user.email,bio:'',photoURL:''});
+    await ref.set({
+     username:user.email.split('@')[0],
+     email:user.email,
+     bio:'',
+     photoURL:''
+    });
    }
    go('home');
   }catch(e){alert(e.message)}
  }else{
   if(unsubscribeMessages)unsubscribeMessages();
+  unsubscribeMessages=null;
+  selectedUser=null;
+  currentChat=null;
   go('login');
  }
 });
 
 async function loadUsers(){
  const box=document.getElementById('usersList');
- box.innerHTML='Loading users...';
+ box.textContent='Loading users...';
+
  try{
   const blockedSnap=await db.collection('users')
    .doc(currentUser.uid).collection('blocked').get();
-  const blockedIds=blockedSnap.docs.map(d=>d.id);
 
+  const blockedIds=blockedSnap.docs.map(d=>d.id);
   const snap=await db.collection('users').get();
   box.innerHTML='';
 
   snap.forEach(doc=>{
-   if(doc.id===currentUser.uid || blockedIds.includes(doc.id))return;
+   if(doc.id===currentUser.uid||blockedIds.includes(doc.id))return;
+
    const u=doc.data();
    const div=document.createElement('div');
    div.className='card userrow';
@@ -253,27 +359,34 @@ async function loadUsers(){
    const btn=document.createElement('button');
    btn.textContent='Chat';
    btn.onclick=()=>{
-    selectedUser={id:doc.id,...u};
+    selectedUser={...u,id:doc.id};
     openChat();
    };
 
    div.append(img,name,btn);
    div.onclick=e=>{
     if(e.target!==btn){
-     selectedUser={id:doc.id,...u};
+     selectedUser={...u,id:doc.id};
      showUserProfile();
     }
    };
    box.appendChild(div);
   });
+
+  if(!box.children.length)box.textContent='No other users found.';
  }catch(e){box.textContent=e.message}
 }
 
 function showUserProfile(){
  document.getElementById('viewPic').src=
   selectedUser.photoURL||'https://placehold.co/100x100';
- document.getElementById('viewName').textContent=selectedUser.username||'User';
- document.getElementById('viewBio').textContent=selectedUser.bio||'No bio yet';
+
+ document.getElementById('viewName').textContent=
+  selectedUser.username||'User';
+
+ document.getElementById('viewBio').textContent=
+  selectedUser.bio||'No bio yet';
+
  go('userProfile');
 }
 
@@ -281,8 +394,10 @@ async function userOptions(){
  if(!selectedUser||!currentUser)return;
 
  const choice=prompt('1 = Block User\n2 = Report User');
+
  if(choice==='1'){
   if(!confirm('Are you sure you want to block this user?'))return;
+
   try{
    await db.collection('users')
     .doc(currentUser.uid)
@@ -291,6 +406,7 @@ async function userOptions(){
     .set({
      blockedAt:firebase.firestore.FieldValue.serverTimestamp()
     });
+
    alert('User blocked successfully');
    if(unsubscribeMessages)unsubscribeMessages();
    go('users');
@@ -299,6 +415,7 @@ async function userOptions(){
  else if(choice==='2'){
   const reason=prompt('Write the reason for reporting this user:');
   if(!reason||!reason.trim())return;
+
   try{
    await db.collection('reports').add({
     reporterId:currentUser.uid,
@@ -306,6 +423,7 @@ async function userOptions(){
     reason:reason.trim(),
     createdAt:firebase.firestore.FieldValue.serverTimestamp()
    });
+
    alert('Report submitted successfully');
   }catch(e){alert('Report failed: '+e.message)}
  }
@@ -317,8 +435,9 @@ function showProfile(){
   document.getElementById('myName').textContent=u.username||'';
   document.getElementById('myBio').textContent=u.bio||'';
   document.getElementById('myEmail').textContent=u.email||'';
-  document.getElementById('myPic').src=u.photoURL||'https://placehold.co/100x100';
- });
+  document.getElementById('myPic').src=
+   u.photoURL||'https://placehold.co/100x100';
+ }).catch(e=>alert(e.message));
 }
 
 function loadEdit(){
@@ -327,13 +446,15 @@ function loadEdit(){
   document.getElementById('editName').value=u.username||'';
   document.getElementById('editBio').value=u.bio||'';
   selectedPic=u.photoURL||'';
-  document.getElementById('editPic').src=selectedPic||'https://placehold.co/100x100';
- });
+  document.getElementById('editPic').src=
+   selectedPic||'https://placehold.co/100x100';
+ }).catch(e=>alert(e.message));
 }
 
 document.getElementById('picFile').addEventListener('change',e=>{
  const file=e.target.files[0];
  if(!file)return;
+
  const reader=new FileReader();
  reader.onload=()=>{
   selectedPic=reader.result;
@@ -353,24 +474,34 @@ async function saveProfile(){
  }catch(e){alert(e.message)}
 }
 
-function makeChatId(a,b){return [a,b].sort().join('_')}
+function makeChatId(a,b){
+ return [a,b].sort().join('_');
+}
 
 async function openChat(){
- if(!selectedUser)return;
+ if(!selectedUser||!currentUser)return;
+
  currentChat=makeChatId(currentUser.uid,selectedUser.id);
- document.getElementById('chatName').textContent=selectedUser.username||'Chat';
+ document.getElementById('chatName').textContent=
+  selectedUser.username||'Chat';
+
+ document.getElementById('messages').innerHTML='';
  go('chat');
+
  if(unsubscribeMessages)unsubscribeMessages();
 
- const ref=db.collection('chats').doc(currentChat).collection('messages');
+ const ref=db.collection('chats').doc(currentChat)
+  .collection('messages');
+
  try{
   await db.collection('chats').doc(currentChat).set({
-   participants:[currentUser.uid,selectedUser.id]
+   participants:[currentUser.uid,selectedUser.id].sort()
   },{merge:true});
 
   unsubscribeMessages=ref.orderBy('createdAt').onSnapshot(snap=>{
    const box=document.getElementById('messages');
    box.innerHTML='';
+
    snap.forEach(doc=>{
     const m=doc.data();
     const div=document.createElement('div');
@@ -378,6 +509,7 @@ async function openChat(){
     div.textContent=m.text||'';
     box.appendChild(div);
    });
+
    box.scrollTop=box.scrollHeight;
   },e=>alert(e.message));
  }catch(e){alert(e.message)}
@@ -386,7 +518,9 @@ async function openChat(){
 async function sendMessage(){
  const input=document.getElementById('messageInput');
  const value=input.value.trim();
- if(!value||!currentChat)return;
+
+ if(!value||!currentChat||!currentUser)return;
+
  try{
   await db.collection('chats').doc(currentChat)
    .collection('messages').add({
@@ -403,5 +537,6 @@ function loadChats(){
   'Your chat history will be connected in the next update.';
 }
 </script>
+
 </body>
 </html>
