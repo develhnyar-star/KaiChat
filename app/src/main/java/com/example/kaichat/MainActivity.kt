@@ -3,8 +3,8 @@ package com.example.kaichat
 import android.app.Activity
 import android.os.Bundle
 import android.webkit.WebView
-import android.webkit.WebSettings
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
 
 class MainActivity : Activity() {
 
@@ -18,8 +18,9 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = true
 
         webView.webViewClient = WebViewClient()
-        setContentView(webView)
+        webView.webChromeClient = WebChromeClient()
 
+        setContentView(webView)
         webView.loadUrl("file:///android_asset/index.html")
     }
 }
