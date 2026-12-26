@@ -1,24 +1,184 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#0078d7">
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
 <title>KaiChat</title>
-<link rel="stylesheet" href="style.css">
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #000;
+  color: white;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.container {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+}
+
+.logo {
+  text-align: center;
+  font-size: 65px;
+}
+
+h1 {
+  text-align: center;
+  font-size: 44px;
+  margin: 8px 0;
+}
+
+h1 span {
+  color: #008cff;
+}
+
+.tagline {
+  text-align: center;
+  color: #ddd;
+  margin-bottom: 35px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  border: 2px solid #008cff;
+  border-radius: 18px;
+  margin: 15px 0;
+  padding: 15px;
+  gap: 12px;
+}
+
+input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: white;
+  font-size: 17px;
+  width: 100%;
+  min-width: 0;
+}
+
+.eye {
+  cursor: pointer;
+  font-size: 20px;
+}
+
+.forgot {
+  text-align: right;
+  color: #00aaff;
+  cursor: pointer;
+  margin-bottom: 20px;
+}
+
+button {
+  width: 100%;
+  padding: 16px;
+  border-radius: 25px;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.login {
+  background: linear-gradient(
+    90deg, #00aaff, #0055ff
+  );
+  color: white;
+  border: none;
+}
+
+.or {
+  text-align: center;
+  color: #aaa;
+  margin: 16px 0;
+}
+
+.create {
+  background: black;
+  color: white;
+  border: 2px solid #008cff;
+}
+
+.google {
+  background: white;
+  color: black;
+  border: none;
+}
+</style>
 </head>
+
 <body>
-<header id="app-header">KaiChat</header>
-<main id="chat-box" aria-live="polite">
-  <div class="msg received">Hello! Welcome to KaiChat.</div>
-</main>
-<footer id="input-area">
-  <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off">
-  <button id="send-button" type="button">Send</button>
-</footer>
-<div id="softkeys"><span id="softkey-left">Clear</span><span id="softkey-center">SEND</span><span id="softkey-right">Exit</span></div><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="app.js"></script>
+
+<div class="container">
+
+  <div class="logo">💬</div>
+
+  <h1>Kai<span>Chat</span></h1>
+
+  <div class="tagline">
+    Connect • Chat • Share
+  </div>
+
+  <div class="field">
+    ✉️
+    <input type="email"
+      id="email"
+      placeholder="Email Address">
+  </div>
+
+  <div class="field">
+    🔒
+    <input type="password"
+      id="password"
+      placeholder="Password">
+
+    <span class="eye"
+      onclick="togglePassword()">👁️</span>
+  </div>
+
+  <div class="forgot"
+    id="forgotPassword">
+    Forgot Password?
+  </div>
+
+  <button class="login" id="loginBtn">
+    Login
+  </button>
+
+  <div class="or">──── or ────</div>
+
+  <button class="create" id="createBtn">
+    Create New Account
+  </button>
+
+  <div class="or">──── or ────</div>
+
+  <button class="google" id="googleBtn">
+    Continue with Google
+  </button>
+
+</div>
+
+<script>
+function togglePassword() {
+  const p = document.getElementById("password");
+
+  p.type = p.type === "password"
+    ? "text" : "password";
+}
+</script>
+
 </body>
 </html>
