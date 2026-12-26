@@ -1,3 +1,4 @@
+
 const firebaseConfig = {
   apiKey: "AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
   authDomain: "kaichat-bcf0b.firebaseapp.com",
@@ -23,29 +24,19 @@ if (!chatBox || !msgInput || !sendButton) {
 } else {
 
   const loginBox = document.createElement("div");
-
   loginBox.id = "login-box";
 
   loginBox.innerHTML = `
     <h3>KaiChat Account</h3>
-
     <input id="email" type="email" placeholder="Email">
-
     <input id="password" type="password" placeholder="Password">
-
     <button id="signup" type="button">Create Account</button>
-
     <button id="login" type="button">Login</button>
-
     <button id="logout" type="button">Logout</button>
-
     <p id="status">Connecting to Firebase...</p>
   `;
 
-  document.body.insertBefore(
-    loginBox,
-    document.body.firstChild
-  );
+  document.body.insertBefore(loginBox, document.body.firstChild);
 
   const emailInput = document.getElementById("email");
   const passwordInput = document.getElementById("password");
@@ -56,12 +47,29 @@ if (!chatBox || !msgInput || !sendButton) {
 
   let unsubscribe = null;
 
+  // Save user profile in Firestore
+  async function saveUserProfile(user) {
+    await db.collection("users").doc(user.uid).set({
+      email: user.email || "",
+      username: user.email
+        ? user.email.split("@")[0]
+        : "User",
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+  }
+
+  // Create account
   signupButton.addEventListener("click", async () => {
     const email = emailInput.value.trim();
     const password = passwordInput.value;
 
     if (!email || !password) {
       status.textContent = "Enter email and password.";
+      return;
+    }
+
+    if (password.length < 6) {
+      status.textContent = "Password must be at least 6 characters.";
       return;
     }
 
@@ -73,6 +81,7 @@ if (!chatBox || !msgInput || !sendButton) {
     }
   });
 
+  // Login
   loginButton.addEventListener("click", async () => {
     const email = emailInput.value.trim();
     const password = passwordInput.value;
@@ -90,6 +99,7 @@ if (!chatBox || !msgInput || !sendButton) {
     }
   });
 
+  // Logout
   logoutButton.addEventListener("click", async () => {
     try {
       await auth.signOut();
@@ -99,9 +109,9 @@ if (!chatBox || !msgInput || !sendButton) {
     }
   });
 
+  // Display messages
   function addMessage(text, type) {
     const div = document.createElement("div");
-
     div.className = "msg " + type;
     div.textContent = text;
 
@@ -109,7 +119,8 @@ if (!chatBox || !msgInput || !sendButton) {
     chatBox.scrollTop = chatBox.scrollHeight;
   }
 
-  auth.onAuthStateChanged(user => {
+  // Authentication state
+  auth.onAuthStateChanged(async user => {
 
     if (unsubscribe) {
       unsubscribe();
@@ -124,31 +135,39 @@ if (!chatBox || !msgInput || !sendButton) {
       return;
     }
 
-    status.textContent = "Logged in: " + user.email;
-    logoutButton.style.display = "inline-block";
+    try {
+      // Automatically create/update profile
+      await saveUserProfile(user);
 
-    unsubscribe = db.collection("messages")
-      .orderBy("createdAt", "asc")
-      .limit(100)
-      .onSnapshot(snapshot => {
+      status.textContent = "Logged in: " + user.email;
+      logoutButton.style.display = "inline-block";
 
-        chatBox.innerHTML = "";
+      unsubscribe = db.collection("messages")
+        .orderBy("createdAt", "asc")
+        .limit(100)
+        .onSnapshot(snapshot => {
 
-        snapshot.forEach(doc => {
-          const data = doc.data();
+          chatBox.innerHTML = "";
 
-          addMessage(
-            data.text || "",
-            data.uid === user.uid ? "sent" : "received"
-          );
+          snapshot.forEach(doc => {
+            const data = doc.data();
+
+            addMessage(
+              data.text || "",
+              data.uid === user.uid ? "sent" : "received"
+            );
+          });
+
+        }, error => {
+          status.textContent = "Chat error: " + error.message;
         });
 
-      }, error => {
-        status.textContent = "Chat error: " + error.message;
-      });
-
+    } catch (error) {
+      status.textContent = "Profile error: " + error.message;
+    }
   });
 
+  // Send message
   async function sendMessage() {
     const user = auth.currentUser;
     const text = msgInput.value.trim();
