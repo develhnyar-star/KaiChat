@@ -2,183 +2,317 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport"
-content="width=device-width, initial-scale=1.0">
-
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KaiChat</title>
 
 <style>
-* {
-  box-sizing: border-box;
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#000;
+  color:white;
+  font-family:Arial,sans-serif;
 }
-
-body {
-  margin: 0;
-  background: #000;
-  color: white;
-  font-family: Arial, sans-serif;
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.container{
+  max-width:420px;
+  margin:auto;
+  padding:24px;
 }
-
-.container {
-  width: 100%;
-  max-width: 420px;
-  padding: 24px;
+.logo,h1,.tagline,.or{text-align:center}
+.logo{font-size:55px}
+h1{font-size:42px;margin:8px 0}
+h1 span{color:#008cff}
+.tagline{color:#aaa;margin-bottom:28px}
+.field{
+  display:flex;
+  align-items:center;
+  border:2px solid #008cff;
+  border-radius:16px;
+  padding:12px;
+  margin:14px 0;
+  gap:10px;
 }
-
-.logo {
-  text-align: center;
-  font-size: 65px;
+input{
+  background:transparent;
+  color:white;
+  border:0;
+  outline:0;
+  font-size:16px;
+  width:100%;
+  min-width:0;
 }
-
-h1 {
-  text-align: center;
-  font-size: 44px;
-  margin: 8px 0;
+button{
+  width:100%;
+  padding:15px;
+  border:0;
+  border-radius:24px;
+  font-size:17px;
+  font-weight:bold;
+  cursor:pointer;
 }
-
-h1 span {
-  color: #008cff;
+.primary{
+  background:linear-gradient(90deg,#00aaff,#0055ff);
+  color:white;
 }
-
-.tagline {
-  text-align: center;
-  color: #ddd;
-  margin-bottom: 35px;
+.outline{
+  background:black;
+  color:white;
+  border:2px solid #008cff;
 }
-
-.field {
-  display: flex;
-  align-items: center;
-  border: 2px solid #008cff;
-  border-radius: 18px;
-  margin: 15px 0;
-  padding: 15px;
-  gap: 12px;
+.google{background:white;color:#222}
+.eye{
+  width:auto;
+  padding:4px;
+  background:transparent;
+  color:white;
 }
-
-input {
-  background: transparent;
-  border: none;
-  outline: none;
-  color: white;
-  font-size: 17px;
-  width: 100%;
-  min-width: 0;
+.link{
+  background:transparent;
+  color:#00aaff;
+  padding:8px;
+  text-align:right;
 }
-
-.eye {
-  cursor: pointer;
-  font-size: 20px;
+.or{color:#999;margin:14px}
+#status{color:#7ccaff;text-align:center}
+[hidden]{display:none!important}
+#chat-box{
+  height:50vh;
+  overflow:auto;
+  padding:12px;
+  border:1px solid #333;
+  border-radius:12px;
 }
-
-.forgot {
-  text-align: right;
-  color: #00aaff;
-  cursor: pointer;
-  margin-bottom: 20px;
+.msg{
+  padding:10px;
+  margin:8px 0;
+  border-radius:12px;
+  background:#222;
+  overflow-wrap:anywhere;
 }
-
-button {
-  width: 100%;
-  padding: 16px;
-  border-radius: 25px;
-  font-size: 18px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.login {
-  background: linear-gradient(
-    90deg, #00aaff, #0055ff
-  );
-  color: white;
-  border: none;
-}
-
-.or {
-  text-align: center;
-  color: #aaa;
-  margin: 16px 0;
-}
-
-.create {
-  background: black;
-  color: white;
-  border: 2px solid #008cff;
-}
-
-.google {
-  background: white;
-  color: black;
-  border: none;
-}
+.sent{background:#0055aa;text-align:right}
 </style>
 </head>
 
 <body>
-
 <div class="container">
 
-  <div class="logo">💬</div>
+<div class="logo">💬</div>
+<h1>Kai<span>Chat</span></h1>
+<div class="tagline">Connect • Chat • Share</div>
 
-  <h1>Kai<span>Chat</span></h1>
-
-  <div class="tagline">
-    Connect • Chat • Share
+<div id="auth-screen">
+  <div id="username-field" class="field" hidden>
+    <input id="username" placeholder="Username">
   </div>
 
   <div class="field">
-    ✉️
-    <input type="email"
-      id="email"
-      placeholder="Email Address">
+    <input id="email" type="email" placeholder="Email Address">
   </div>
 
   <div class="field">
-    🔒
-    <input type="password"
-      id="password"
-      placeholder="Password">
-
-    <span class="eye"
-      onclick="togglePassword()">👁️</span>
+    <input id="password" type="password" placeholder="Password">
+    <button class="eye" type="button"
+      onclick="toggleEye('password')">👁</button>
   </div>
 
-  <div class="forgot"
-    id="forgotPassword">
-    Forgot Password?
+  <div id="confirm-field" class="field" hidden>
+    <input id="confirm" type="password" placeholder="Confirm Password">
+    <button class="eye" type="button"
+      onclick="toggleEye('confirm')">👁</button>
   </div>
 
-  <button class="login" id="loginBtn">
-    Login
-  </button>
+  <button id="forgot" class="link">Forgot Password?</button>
+  <button id="login" class="primary">Login</button>
 
   <div class="or">──── or ────</div>
-
-  <button class="create" id="createBtn">
-    Create New Account
-  </button>
+  <button id="create" class="outline">Create New Account</button>
 
   <div class="or">──── or ────</div>
-
-  <button class="google" id="googleBtn">
-    Continue with Google
-  </button>
-
+  <button id="google" class="google">Continue with Google</button>
 </div>
 
-<script>
-function togglePassword() {
-  const p = document.getElementById("password");
+<div id="chat-screen" hidden>
+  <p id="user-info"></p>
+  <button id="logout" class="outline">Logout</button>
+  <div id="chat-box"></div>
+  <div class="field">
+    <input id="msg-input" placeholder="Type a message">
+  </div>
+  <button id="send" class="primary">Send</button>
+</div>
 
-  p.type = p.type === "password"
-    ? "text" : "password";
+<p id="status"></p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+<script>
+const el = id => document.getElementById(id);
+const statusBox = el("status");
+let signup = false;
+let unsubscribe = null;
+
+function toggleEye(id){
+  const p = el(id);
+  p.type = p.type === "password" ? "text" : "password";
+}
+
+el("create").onclick = () => {
+  signup = !signup;
+  el("username-field").hidden = !signup;
+  el("confirm-field").hidden = !signup;
+  el("forgot").hidden = signup;
+  el("login").textContent = signup ? "Create Account" : "Login";
+  el("create").textContent = signup ? "Back to Login" : "Create New Account";
+  statusBox.textContent = "";
+};
+
+el("google").onclick = () => {
+  statusBox.textContent = "Google login abhi configure nahi hua.";
+};
+
+if(typeof firebase === "undefined"){
+  statusBox.textContent = "Firebase load nahi hua. Internet check karo.";
+}else{
+  firebase.initializeApp({
+    apiKey:"AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
+    authDomain:"kaichat-bcf0b.firebaseapp.com",
+    projectId:"kaichat-bcf0b",
+    storageBucket:"kaichat-bcf0b.firebasestorage.app",
+    messagingSenderId:"137479605884",
+    appId:"1:137479605884:web:71eb51cadca146aed283f9"
+  });
+
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  el("login").onclick = async () => {
+    const email = el("email").value.trim();
+    const password = el("password").value;
+    const name = el("username").value.trim();
+
+    if(!email || !password){
+      statusBox.textContent = "Email aur password likho.";
+      return;
+    }
+
+    if(signup && (!name || password !== el("confirm").value)){
+      statusBox.textContent = "Username aur matching passwords likho.";
+      return;
+    }
+
+    el("login").disabled = true;
+    try{
+      if(signup){
+        const result = await auth.createUserWithEmailAndPassword(email,password);
+        await result.user.updateProfile({displayName:name});
+        el("user-info").textContent = name;
+      }else{
+        await auth.signInWithEmailAndPassword(email,password);
+      }
+      el("password").value = "";
+      el("confirm").value = "";
+    }catch(e){
+      statusBox.textContent = e.message;
+    }finally{
+      el("login").disabled = false;
+    }
+  };
+
+  el("forgot").onclick = async () => {
+    const email = el("email").value.trim();
+    if(!email){
+      statusBox.textContent = "Pehle email likho.";
+      return;
+    }
+    try{
+      await auth.sendPasswordResetEmail(email);
+      statusBox.textContent = "Reset request sent. Email check karo.";
+    }catch(e){
+      statusBox.textContent = e.message;
+    }
+  };
+
+  el("logout").onclick = async () => {
+    try{
+      await auth.signOut();
+    }catch(e){
+      statusBox.textContent = e.message;
+    }
+  };
+
+  auth.onAuthStateChanged(user => {
+    if(unsubscribe){
+      unsubscribe();
+      unsubscribe = null;
+    }
+
+    el("auth-screen").hidden = !!user;
+    el("chat-screen").hidden = !user;
+    el("chat-box").innerHTML = "";
+    statusBox.textContent = "";
+
+    if(!user) return;
+
+    el("user-info").textContent = user.displayName || user.email;
+
+    unsubscribe = db.collection("messages")
+      .orderBy("createdAt","desc")
+      .limit(100)
+      .onSnapshot(snapshot => {
+        const box = el("chat-box");
+        box.innerHTML = "";
+
+        snapshot.docs.slice().reverse().forEach(doc => {
+          const data = doc.data();
+          const div = document.createElement("div");
+          div.className = "msg " + (data.uid === user.uid ? "sent" : "received");
+          div.textContent = data.text || "";
+          box.appendChild(div);
+        });
+
+        box.scrollTop = box.scrollHeight;
+      },e => {
+        statusBox.textContent = e.message;
+      });
+  });
+
+  async function sendMessage(){
+    const user = auth.currentUser;
+    const message = el("msg-input").value.trim();
+
+    if(!user || !message) return;
+    if(message.length > 1000){
+      statusBox.textContent = "Message 1000 characters se chhota rakho.";
+      return;
+    }
+
+    el("send").disabled = true;
+    try{
+      await db.collection("messages").add({
+        text:message,
+        uid:user.uid,
+        createdAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+      el("msg-input").value = "";
+      statusBox.textContent = "";
+    }catch(e){
+      statusBox.textContent = e.message;
+    }finally{
+      el("send").disabled = false;
+    }
+  }
+
+  el("send").onclick = sendMessage;
+  el("msg-input").onkeydown = e => {
+    if(e.key === "Enter"){
+      e.preventDefault();
+      sendMessage();
+    }
+  };
 }
 </script>
-
 </body>
 </html>
