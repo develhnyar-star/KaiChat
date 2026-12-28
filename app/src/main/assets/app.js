@@ -1,4 +1,8 @@
-// KAICHAT APP.JS — Version 1.2
+
+// ==========================================
+// KAICHAT APP.JS — VERSION 1.3
+// Firebase Auth + Firestore + Reels Storage
+// ==========================================
 
 const firebaseConfig = {
   apiKey: "AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
@@ -12,7 +16,7 @@ const firebaseConfig = {
 
 if (typeof firebase === "undefined") {
   alert("Firebase load nahi hua. Internet check karo.");
-  throw new Error("Firebase SDK not loaded");
+  throw new Error("Firebase SDK missing");
 }
 
 if (!firebase.apps.length) {
@@ -22,6 +26,7 @@ if (!firebase.apps.length) {
 const auth = firebase.auth();
 const db = firebase.firestore();
 const rtdb = firebase.database();
+const storage = firebase.storage();
 
 let currentUser = null;
 let selectedUser = null;
@@ -36,14 +41,34 @@ let chatPresenceHandler = null;
 
 const placeholder = "https://placehold.co/100x100?text=User";
 
-// PAGE NAVIGATION
+// ==========================================
+// SAFE HELPERS
+// ==========================================
+
+function el(id) {
+  return document.getElementById(id);
+}
+
+function setText(id, value) {
+  const node = el(id);
+  if (node) node.textContent = value;
+}
+
+function setImage(id, value) {
+  const node = el(id);
+  if (node) node.src = value || placeholder;
+}
+
+// ==========================================
+// NAVIGATION
+// ==========================================
 
 function go(page) {
   if (!currentUser && !["login", "signup"].includes(page)) {
     return;
   }
 
-  const target = document.getElementById(page);
+  const target = el(page);
   if (!target) return;
 
   document.querySelectorAll(".page").forEach(p => {
@@ -53,16 +78,20 @@ function go(page) {
   target.classList.add("active");
 
   const privatePage = [
-    "login", "signup", "chat", "userProfile"
+    "login", "signup", "chat", "userProfile", "edit"
   ].includes(page);
 
-  document.getElementById("bottom").classList.toggle(
-    "hidden",
-    !currentUser || privatePage
-  );
+  const nav = el("bottom") || el("bottomNav");
+  const header = el("app-header") || el("appHeader");
 
-  document.getElementById("app-header").style.display =
-    currentUser && !privatePage ? "flex" : "none";
+  if (nav) {
+    nav.classList.toggle("hidden", !currentUser || privatePage);
+  }
+
+  if (header) {
+    header.style.display =
+      currentUser && !privatePage ? "flex" : "none";
+  }
 
   if (page !== "chat") {
     if (unsubscribeMessages) unsubscribeMessages();
@@ -75,9 +104,12 @@ function go(page) {
   if (page === "edit") loadEdit();
   if (page === "chats") loadChats();
   if (page === "home") loadRecentChats();
+  if (page === "reels") loadReels();
 }
 
+// ==========================================
 // TIME AND PRESENCE
+// ==========================================
 
 function formatTime(value) {
   if (!value) return "";
@@ -117,9 +149,7 @@ function presenceText(status) {
 
 async function getPresence(uid) {
   try {
-    const snap = await rtdb.ref("status/" + uid)
-      .once("value");
-
+    const snap = await rtdb.ref("status/" + uid).once("value");
     return snap.val() || null;
   } catch (e) {
     console.error("Presence error:", e);
@@ -180,8 +210,8 @@ function watchChatPresence(uid) {
   chatPresenceRef = rtdb.ref("status/" + uid);
 
   chatPresenceHandler = snap => {
-    document.getElementById("chatPresence").innerHTML =
-      presenceText(snap.val());
+    const node = el("chatPresence");
+    if (node) node.innerHTML = presenceText(snap.val());
   };
 
   chatPresenceRef.on("value", chatPresenceHandler);
@@ -196,12 +226,14 @@ function stopChatPresence() {
   chatPresenceHandler = null;
 }
 
+// ==========================================
 // SIGNUP
+// ==========================================
 
 async function signup() {
-  const name = document.getElementById("newName").value.trim();
-  const email = document.getElementById("newEmail").value.trim();
-  const password = document.getElementById("newPassword").value;
+  const name = (el("newName") || el("signupName"))?.value.trim();
+  const email = (el("newEmail") || el("signupEmail"))?.value.trim();
+  const password = (el("newPassword") || el("signupPassword"))?.value;
 
   if (!name || !email || !password) {
     alert("Fill all fields.");
@@ -220,7 +252,7 @@ async function signup() {
 
     await db.collection("users").doc(result.user.uid).set({
       username: name,
-      email: email,
+      email,
       bio: "",
       photoURL: "",
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -232,11 +264,17 @@ async function signup() {
   }
 }
 
+async function createAccount() {
+  return signup();
+}
+
+// ==========================================
 // LOGIN
+// ==========================================
 
 async function login() {
-  const email = document.getElementById("loginEmail").value.trim();
-  const password = document.getElementById("loginPassword").value;
+  const email = el("loginEmail")?.value.trim();
+  const password = el("loginPassword")?.value;
 
   if (!email || !password) {
     alert("Enter email and password.");
@@ -250,7 +288,9 @@ async function login() {
   }
 }
 
+// ==========================================
 // GOOGLE LOGIN
+// ==========================================
 
 async function googleLogin() {
   try {
@@ -261,10 +301,12 @@ async function googleLogin() {
   }
 }
 
+// ==========================================
 // FORGOT PASSWORD
+// ==========================================
 
 async function resetPassword() {
-  const email = document.getElementById("loginEmail").value.trim();
+  const email = el("loginEmail")?.value.trim();
 
   if (!email) {
     alert("Enter your email address first.");
@@ -273,13 +315,15 @@ async function resetPassword() {
 
   try {
     await auth.sendPasswordResetEmail(email);
-    alert("Password reset email sent. Check your inbox.");
+    alert("Password reset email sent.");
   } catch (e) {
     alert("Password reset error: " + e.message);
   }
 }
 
+// ==========================================
 // LOGOUT
+// ==========================================
 
 async function logout() {
   try {
@@ -290,7 +334,9 @@ async function logout() {
   }
 }
 
-// AUTHENTICATION / AUTO LOGIN
+// ==========================================
+// AUTH STATE
+// ==========================================
 
 auth.onAuthStateChanged(async user => {
   currentUser = user;
@@ -332,12 +378,16 @@ auth.onAuthStateChanged(async user => {
   }
 });
 
+// ==========================================
 // USERS LIST
+// ==========================================
 
 async function loadUsers() {
   if (!currentUser) return;
 
-  const box = document.getElementById("usersList");
+  const box = el("usersList");
+  if (!box) return;
+
   box.textContent = "Loading users...";
 
   try {
@@ -407,29 +457,28 @@ async function loadUsers() {
   }
 }
 
+// ==========================================
 // OTHER USER PROFILE
+// ==========================================
 
 async function showUserProfile() {
   if (!selectedUser) return;
 
-  document.getElementById("viewPic").src =
-    selectedUser.photoURL || placeholder;
-
-  document.getElementById("viewName").textContent =
-    selectedUser.username || "User";
-
-  document.getElementById("viewBio").textContent =
-    selectedUser.bio || "No bio yet";
+  setImage("viewPic", selectedUser.photoURL);
+  setText("viewName", selectedUser.username || "User");
+  setText("viewBio", selectedUser.bio || "No bio yet");
 
   const status = await getPresence(selectedUser.id);
+  const node = el("viewPresence");
 
-  document.getElementById("viewPresence").innerHTML =
-    presenceText(status);
+  if (node) node.innerHTML = presenceText(status);
 
   go("userProfile");
 }
 
+// ==========================================
 // BLOCK AND REPORT
+// ==========================================
 
 async function userOptions() {
   if (!selectedUser || !currentUser) return;
@@ -476,67 +525,59 @@ async function userOptions() {
   }
 }
 
+// ==========================================
 // MY PROFILE
+// ==========================================
 
 async function showProfile() {
   if (!currentUser) return;
 
   try {
     const snap = await db.collection("users")
-      .doc(currentUser.uid)
-      .get();
+      .doc(currentUser.uid).get();
 
     const u = snap.data() || {};
 
-    document.getElementById("myName").textContent =
-      u.username || "";
-
-    document.getElementById("myBio").textContent =
-      u.bio || "";
-
-    document.getElementById("myEmail").textContent =
-      u.email || "";
-
-    document.getElementById("myPic").src =
-      u.photoURL || placeholder;
+    setText("myName", u.username || "");
+    setText("myBio", u.bio || "");
+    setText("myEmail", u.email || "");
+    setImage("myPic", u.photoURL);
 
   } catch (e) {
     alert("Profile error: " + e.message);
   }
 }
 
+// ==========================================
 // EDIT PROFILE
+// ==========================================
 
 async function loadEdit() {
   if (!currentUser) return;
 
   try {
     const snap = await db.collection("users")
-      .doc(currentUser.uid)
-      .get();
+      .doc(currentUser.uid).get();
 
     const u = snap.data() || {};
 
-    document.getElementById("editName").value =
-      u.username || "";
-
-    document.getElementById("editBio").value =
-      u.bio || "";
+    if (el("editName")) el("editName").value = u.username || "";
+    if (el("editBio")) el("editBio").value = u.bio || "";
 
     selectedPic = u.photoURL || "";
-
-    document.getElementById("editPic").src =
-      selectedPic || placeholder;
+    setImage("editPic", selectedPic);
 
   } catch (e) {
     alert("Edit profile error: " + e.message);
   }
 }
 
+// ==========================================
 // PROFILE PHOTO
+// ==========================================
 
-document.getElementById("picFile")
-  .addEventListener("change", e => {
+if (el("picFile")) {
+  el("picFile").addEventListener("change", e => {
     const file = e.target.files[0];
 
     if (!file) return;
@@ -572,7 +613,7 @@ document.getElementById("picFile")
         context.drawImage(image, 0, 0, width, height);
 
         selectedPic = canvas.toDataURL("image/jpeg", 0.65);
-        document.getElementById("editPic").src = selectedPic;
+        setImage("editPic", selectedPic);
       };
 
       image.onerror = () => alert("Could not open image.");
@@ -582,12 +623,13 @@ document.getElementById("picFile")
     reader.onerror = () => alert("Could not read image.");
     reader.readAsDataURL(file);
   });
+}
 
 async function saveProfile() {
   if (!currentUser) return;
 
-  const username = document.getElementById("editName").value.trim();
-  const bio = document.getElementById("editBio").value.trim();
+  const username = el("editName")?.value.trim();
+  const bio = el("editBio")?.value.trim();
 
   if (!username) {
     alert("Username cannot be empty.");
@@ -596,8 +638,8 @@ async function saveProfile() {
 
   try {
     await db.collection("users").doc(currentUser.uid).update({
-      username: username,
-      bio: bio,
+      username,
+      bio,
       photoURL: selectedPic
     });
 
@@ -609,7 +651,9 @@ async function saveProfile() {
   }
 }
 
+// ==========================================
 // PRIVATE CHAT
+// ==========================================
 
 function makeChatId(a, b) {
   return [a, b].sort().join("_");
@@ -620,10 +664,14 @@ async function openChat() {
 
   currentChat = makeChatId(currentUser.uid, selectedUser.id);
 
-  document.getElementById("chatName").childNodes[0].textContent =
-    (selectedUser.username || "Chat") + " ";
+  const chatName = el("chatName");
+  if (chatName) {
+    chatName.childNodes[0].textContent =
+      (selectedUser.username || "Chat") + " ";
+  }
 
-  document.getElementById("messages").innerHTML = "";
+  const messagesBox = el("messages");
+  if (messagesBox) messagesBox.innerHTML = "";
 
   go("chat");
   watchChatPresence(selectedUser.id);
@@ -642,7 +690,9 @@ async function openChat() {
       .orderBy("createdAt")
       .onSnapshot(
         snap => {
-          const box = document.getElementById("messages");
+          const box = el("messages");
+          if (!box) return;
+
           box.innerHTML = "";
 
           snap.forEach(doc => {
@@ -673,11 +723,13 @@ async function openChat() {
   }
 }
 
+// ==========================================
 // SEND MESSAGE
+// ==========================================
 
 async function sendMessage() {
-  const input = document.getElementById("messageInput");
-  const value = input.value.trim();
+  const input = el("messageInput");
+  const value = input?.value.trim();
 
   if (!value || !currentChat || !currentUser) return;
 
@@ -703,12 +755,16 @@ async function sendMessage() {
   }
 }
 
+// ==========================================
 // CHAT LIST
+// ==========================================
 
 async function loadChatsInto(boxId) {
   if (!currentUser) return;
 
-  const box = document.getElementById(boxId);
+  const box = el(boxId);
+  if (!box) return;
+
   box.textContent = "Loading chats...";
 
   try {
@@ -730,24 +786,21 @@ async function loadChatsInto(boxId) {
       const blocked = await db.collection("users")
         .doc(currentUser.uid)
         .collection("blocked")
-        .doc(otherUid)
-        .get();
+        .doc(otherUid).get();
 
       if (blocked.exists) continue;
 
       const latestSnap = await chatDoc.ref
         .collection("messages")
         .orderBy("createdAt", "desc")
-        .limit(1)
-        .get();
+        .limit(1).get();
 
       if (latestSnap.empty) continue;
 
       const latest = latestSnap.docs[0].data();
 
       const userSnap = await db.collection("users")
-        .doc(otherUid)
-        .get();
+        .doc(otherUid).get();
 
       if (!userSnap.exists) continue;
 
@@ -762,14 +815,13 @@ async function loadChatsInto(boxId) {
       entries.push({
         uid: otherUid,
         user: userData,
-        status: status,
+        status,
         lastMessage: latest.text || "Message",
         sortTime: timeValue
       });
     }
 
     entries.sort((a, b) => b.sortTime - a.sortTime);
-
     box.innerHTML = "";
 
     for (const item of entries) {
@@ -794,34 +846,4 @@ async function loadChatsInto(boxId) {
       presence.className = "presence";
       presence.innerHTML = presenceText(item.status);
 
-      info.append(name, message, presence);
-      div.append(img, info);
-
-      div.onclick = () => {
-        selectedUser = {
-          ...item.user,
-          id: item.uid
-        };
-
-        openChat();
-      };
-
-      box.appendChild(div);
-    }
-
-    if (!box.children.length) {
-      box.textContent = "No chats yet.";
-    }
-
-  } catch (e) {
-    box.textContent = "Chats error: " + e.message;
-  }
-}
-
-function loadChats() {
-  loadChatsInto("chatList");
-}
-
-function loadRecentChats() {
-  loadChatsInto("recentChats");
-}
+      info.append(nam
