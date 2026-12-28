@@ -1,4 +1,5 @@
-// KaiChat — Basic Working Version
+
+// KaiChat — Basic Working Version + Profile Update
 
 const firebaseConfig = {
   apiKey: "AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
@@ -16,6 +17,7 @@ let db = null;
 let currentUser = null;
 let currentChat = null;
 let unsubscribeMessages = null;
+let selectedProfilePhoto = "";
 
 function showError(message) {
   alert(message);
@@ -25,9 +27,7 @@ function go(page) {
   const target = el(page);
   if (!target) return;
 
-  if (!currentUser &&
-      page !== "login" &&
-      page !== "signup") {
+  if (!currentUser && page !== "login" && page !== "signup") {
     return;
   }
 
@@ -39,8 +39,7 @@ function go(page) {
   target.classList.add("active");
   target.style.display = "block";
 
-  const privatePage = ["login", "signup", "chat"]
-    .includes(page);
+  const privatePage = ["login", "signup", "chat"].includes(page);
 
   if (el("appHeader")) {
     el("appHeader").style.display =
@@ -51,7 +50,6 @@ function go(page) {
     el("bottomNav").classList.toggle(
       "hidden", !currentUser || privatePage
     );
-
     el("bottomNav").style.display =
       currentUser && !privatePage ? "flex" : "none";
   }
@@ -95,9 +93,7 @@ async function createAccount() {
       email, password
     );
 
-    await result.user.updateProfile({
-      displayName: name
-    });
+    await result.user.updateProfile({ displayName: name });
 
     await db.collection("users").doc(result.user.uid).set({
       username: name,
@@ -156,6 +152,7 @@ async function logout() {
 
   try {
     await auth.signOut();
+    selectedProfilePhoto = "";
   } catch (e) {
     showError("Logout error: " + e.message);
   }
@@ -255,10 +252,10 @@ async function sendMessage() {
   const input = el("messageInput");
   if (!input || !currentUser || !currentChat) return;
 
-  const text = input.value.trim();
-  if (!text) return;
+  const messageText = input.value.trim();
+  if (!messageText) return;
 
-  if (text.length > 1000) {
+  if (messageText.length > 1000) {
     showError("Maximum 1000 characters.");
     return;
   }
@@ -268,7 +265,7 @@ async function sendMessage() {
       .doc(currentChat)
       .collection("messages")
       .add({
-        text: text,
+        text: messageText,
         senderId: currentUser.uid,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
@@ -315,20 +312,154 @@ async function loadChats(boxId) {
   }
 }
 
+// PROFILE UPDATE
+
 async function showProfile() {
   const box = el("profileContent");
-  if (!box || !currentUser) return;
+  if (!box || !currentUser || !db) return;
 
-  box.textContent = "Loading...";
+  box.textContent = "Loading profile...";
 
   try {
     const doc = await db.collection("users")
       .doc(currentUser.uid).get();
 
     const user = doc.data() || {};
-    box.textContent = user.username || currentUser.email || "User";
+    box.textContent = "";
+    selectedProfilePhoto = "";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Edit Your Profile";
+
+    const photo = document.createElement("img");
+    photo.id = "profilePhotoPreview";
+    photo.alt = "Profile picture";
+    photo.style.width = "110px";
+    photo.style.height = "110px";
+    photo.style.borderRadius = "50%";
+    photo.style.objectFit = "cover";
+    photo.style.display = "block";
+    photo.style.margin = "12px auto";
+
+    photo.src = currentUser.photoURL || "";
+
+    const photoInput = document.createElement("input");
+    photoInput.type = "file";
+    photoInput.accept = "image/*";
+
+    photoInput.onchange = () => {
+      const file = photoInput.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith("image/")) {
+        showError("Please select an image.");
+        photoInput.value = "";
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        showError("Image must be smaller than 5 MB.");
+        photoInput.value = "";
+        return;
+      }
+
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        selectedProfilePhoto = reader.result;
+        photo.src = selectedProfilePhoto;
+      };
+
+      reader.onerror = () => showError("Could not read image.");
+      reader.readAsDataURL(file);
+    };
+
+    const nameLabel = document.createElement("p");
+    nameLabel.textContent = "Your Name";
+
+    const nameInput = document.createElement("input");
+    nameInput.id = "editProfileName";
+    nameInput.type = "text";
+    nameInput.maxLength = 40;
+    nameInput.placeholder = "Enter your name";
+    nameInput.value = user.username || currentUser.displayName || "";
+
+    const bioLabel = document.createElement("p");
+    bioLabel.textContent = "Your Bio";
+
+    const bioInput = document.createElement("textarea");
+    bioInput.id = "editProfileBio";
+    bioInput.maxLength = 160;
+    bioInput.placeholder = "Write something about yourself";
+    bioInput.value = user.bio || "";
+    bioInput.rows = 4;
+
+    const saveButton = document.createElement("button");
+    saveButton.textContent = "Save Profile";
+    saveButton.onclick = saveProfile;
+
+    const status = document.createElement("p");
+    status.id = "profileStatus";
+
+    box.append(
+      heading,
+      photo,
+      photoInput,
+      nameLabel,
+      nameInput,
+      bioLabel,
+      bioInput,
+      saveButton,
+      status
+    );
+
   } catch (e) {
     box.textContent = "Profile error: " + e.message;
+  }
+}
+
+async function saveProfile() {
+  if (!currentUser || !db) return;
+
+  const nameInput = el("editProfileName");
+  const bioInput = el("editProfileBio");
+  const status = el("profileStatus");
+
+  if (!nameInput || !bioInput) return;
+
+  const name = nameInput.value.trim();
+  const bio = bioInput.value.trim();
+
+  if (!name) {
+    showError("Please enter your name.");
+    return;
+  }
+
+  if (name.length > 40 || bio.length > 160) {
+    showError("Name or bio is too long.");
+    return;
+  }
+
+  if (status) status.textContent = "Saving...";
+
+  try {
+    await db.collection("users").doc(currentUser.uid).set({
+      username: name,
+      bio: bio,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    await currentUser.updateProfile({
+      displayName: name
+    });
+
+    if (status) {
+      status.textContent = "Profile saved successfully!";
+    }
+
+  } catch (e) {
+    if (status) status.textContent = "Save error: " + e.message;
+    showError("Profile save error: " + e.message);
   }
 }
 
@@ -336,8 +467,15 @@ function uploadReel() {
   showError("Reels are not available in this basic version.");
 }
 
-// Login function fix
+// Global functions used by HTML buttons
 window.kaiLogin = kaiLogin;
+window.createAccount = createAccount;
+window.resetPassword = resetPassword;
+window.logout = logout;
+window.go = go;
+window.sendMessage = sendMessage;
+window.saveProfile = saveProfile;
+window.uploadReel = uploadReel;
 
 go("login");
 
