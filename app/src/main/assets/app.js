@@ -1,3 +1,7 @@
+// =====================================
+// KAICHAT APP.JS
+// Version 1.2
+// =====================================
 
 const firebaseConfig = {
   apiKey: "AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
@@ -30,20 +34,31 @@ let chatPresenceHandler = null;
 
 const placeholder = "https://placehold.co/100x100?text=User";
 
+// =====================================
+// PAGE NAVIGATION
+// =====================================
+
 function go(page) {
   if (!currentUser && !["login", "signup"].includes(page)) return;
 
-  document.querySelectorAll(".page").forEach(p =>
-    p.classList.remove("active")
-  );
+  const target = document.getElementById(page);
+  if (!target) return;
 
-  document.getElementById(page).classList.add("active");
+  document.querySelectorAll(".page").forEach(p => {
+    p.classList.remove("active");
+  });
+
+  target.classList.add("active");
+
+  const privatePage = ["login", "signup", "chat", "userProfile"].includes(page);
 
   document.getElementById("bottom").classList.toggle(
     "hidden",
-    !currentUser ||
-    ["login", "signup", "chat", "userProfile"].includes(page)
+    !currentUser || privatePage
   );
+
+  document.getElementById("app-header").style.display =
+    currentUser && !privatePage ? "flex" : "none";
 
   if (page !== "chat") {
     if (unsubscribeMessages) unsubscribeMessages();
@@ -57,6 +72,10 @@ function go(page) {
   if (page === "chats") loadChats();
   if (page === "home") loadRecentChats();
 }
+
+// =====================================
+// TIME AND PRESENCE
+// =====================================
 
 function formatTime(value) {
   if (!value) return "";
@@ -99,14 +118,14 @@ async function getPresence(uid) {
     const snap = await rtdb.ref("status/" + uid).once("value");
     return snap.val() || null;
   } catch (e) {
-    console.error(e);
+    console.error("Presence error:", e);
     return null;
   }
 }
 
-// ONLINE / OFFLINE SYSTEM
-
 function startPresence(uid) {
+  stopPresence();
+
   presenceRef = rtdb.ref("status/" + uid);
   connectionRef = rtdb.ref(".info/connected");
 
@@ -119,11 +138,11 @@ function startPresence(uid) {
     };
 
     presenceRef.onDisconnect().set(offlineData).then(() => {
-      presenceRef.set({
+      return presenceRef.set({
         isOnline: true,
         lastSeen: firebase.database.ServerValue.TIMESTAMP
       });
-    }).catch(console.error);
+    }).catch(e => console.error("Presence update:", e));
   };
 
   connectionRef.on("value", connectionHandler);
@@ -172,7 +191,9 @@ function stopChatPresence() {
   chatPresenceHandler = null;
 }
 
-// ACCOUNT SYSTEM
+// =====================================
+// ACCOUNT: SIGNUP
+// =====================================
 
 async function signup() {
   const name = document.getElementById("newName").value.trim();
@@ -191,7 +212,8 @@ async function signup() {
 
   try {
     const result = await auth.createUserWithEmailAndPassword(
-      email, password
+      email,
+      password
     );
 
     await db.collection("users").doc(result.user.uid).set({
@@ -203,10 +225,15 @@ async function signup() {
     });
 
     alert("Account created successfully!");
+
   } catch (e) {
-    alert(e.message);
+    alert("Signup error: " + e.message);
   }
 }
+
+// =====================================
+// ACCOUNT: LOGIN
+// =====================================
 
 async function login() {
   const email = document.getElementById("loginEmail").value.trim();
@@ -220,21 +247,59 @@ async function login() {
   try {
     await auth.signInWithEmailAndPassword(email, password);
   } catch (e) {
-    alert(e.message);
+    alert("Login error: " + e.message);
   }
 }
 
-async function logout() {
-  await stopPresence();
+// =====================================
+// GOOGLE LOGIN
+// =====================================
+
+async function googleLogin() {
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    await auth.signInWithPopup(provider);
+  } catch (e) {
+    alert("Google Login error: " + e.message);
+  }
+}
+
+// =====================================
+// FORGOT PASSWORD
+// =====================================
+
+async function resetPassword() {
+  const email = document.getElementById("loginEmail").value.trim();
+
+  if (!email) {
+    alert("Enter your email address first.");
+    return;
+  }
 
   try {
-    await auth.signOut();
+    await auth.sendPasswordResetEmail(email);
+    alert("Password reset email sent. Check your inbox.");
   } catch (e) {
-    alert(e.message);
+    alert("Password reset error: " + e.message);
   }
 }
 
-// AUTHENTICATION
+// =====================================
+// LOGOUT
+// =====================================
+
+async function logout() {
+  try {
+    await stopPresence();
+    await auth.signOut();
+  } catch (e) {
+    alert("Logout error: " + e.message);
+  }
+}
+
+// =====================================
+// AUTHENTICATION / AUTO LOGIN
+// =====================================
 
 auth.onAuthStateChanged(async user => {
   currentUser = user;
@@ -246,15 +311,20 @@ auth.onAuthStateChanged(async user => {
 
       if (!snap.exists) {
         await ref.set({
-          username: user.email ? user.email.split("@")[0] : "User",
+          username: user.email
+            ? user.email.split("@")[0]
+            : "User",
           email: user.email || "",
           bio: "",
-          photoURL: ""
+          photoURL: "",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
       }
 
       startPresence(user.uid);
-      go("home");
+
+      // Existing account goes directly to Chats.
+      go("chats");
 
     } catch (e) {
       alert("Account error: " + e.message);
@@ -273,9 +343,13 @@ auth.onAuthStateChanged(async user => {
   }
 });
 
+// =====================================
 // USERS LIST
+// =====================================
 
 async function loadUsers() {
+  if (!currentUser) return;
+
   const box = document.getElementById("usersList");
   box.textContent = "Loading users...";
 
@@ -343,11 +417,13 @@ async function loadUsers() {
     }
 
   } catch (e) {
-    box.textContent = e.message;
+    box.textContent = "Users error: " + e.message;
   }
 }
 
-// USER PROFILE
+// =====================================
+// OTHER USER PROFILE
+// =====================================
 
 async function showUserProfile() {
   if (!selectedUser) return;
@@ -368,6 +444,10 @@ async function showUserProfile() {
 
   go("userProfile");
 }
+
+// =====================================
+// BLOCK AND REPORT
+// =====================================
 
 async function userOptions() {
   if (!selectedUser || !currentUser) return;
@@ -390,7 +470,7 @@ async function userOptions() {
       go("users");
 
     } catch (e) {
-      alert(e.message);
+      alert("Block error: " + e.message);
     }
 
   } else if (choice === "2") {
@@ -409,14 +489,18 @@ async function userOptions() {
       alert("Report submitted successfully.");
 
     } catch (e) {
-      alert(e.message);
+      alert("Report error: " + e.message);
     }
   }
 }
 
+// =====================================
 // MY PROFILE
+// =====================================
 
 async function showProfile() {
+  if (!currentUser) return;
+
   try {
     const snap = await db.collection("users")
       .doc(currentUser.uid).get();
@@ -436,11 +520,17 @@ async function showProfile() {
       u.photoURL || placeholder;
 
   } catch (e) {
-    alert(e.message);
+    alert("Profile error: " + e.message);
   }
 }
 
+// =====================================
+// EDIT PROFILE
+// =====================================
+
 async function loadEdit() {
+  if (!currentUser) return;
+
   try {
     const snap = await db.collection("users")
       .doc(currentUser.uid).get();
@@ -459,41 +549,88 @@ async function loadEdit() {
       selectedPic || placeholder;
 
   } catch (e) {
-    alert(e.message);
+    alert("Edit profile error: " + e.message);
   }
 }
 
+// Compress selected profile photo before saving it.
 document.getElementById("picFile").addEventListener("change", e => {
   const file = e.target.files[0];
 
   if (!file) return;
 
+  if (!file.type.startsWith("image/")) {
+    alert("Please select an image.");
+    return;
+  }
+
   const reader = new FileReader();
 
   reader.onload = () => {
-    selectedPic = reader.result;
-    document.getElementById("editPic").src = selectedPic;
+    const image = new Image();
+
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      const maxSize = 320;
+
+      let width = image.width;
+      let height = image.height;
+
+      if (width > height && width > maxSize) {
+        height = Math.round(height * maxSize / width);
+        width = maxSize;
+      } else if (height > maxSize) {
+        width = Math.round(width * maxSize / height);
+        height = maxSize;
+      }
+
+      canvas.width = width;
+      canvas.height = height;
+
+      const context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0, width, height);
+
+      selectedPic = canvas.toDataURL("image/jpeg", 0.65);
+      document.getElementById("editPic").src = selectedPic;
+    };
+
+    image.onerror = () => alert("Could not open this image.");
+    image.src = reader.result;
   };
 
+  reader.onerror = () => alert("Could not read this image.");
   reader.readAsDataURL(file);
 });
 
 async function saveProfile() {
+  if (!currentUser) return;
+
+  const username = document.getElementById("editName").value.trim();
+  const bio = document.getElementById("editBio").value.trim();
+
+  if (!username) {
+    alert("Username cannot be empty.");
+    return;
+  }
+
   try {
     await db.collection("users").doc(currentUser.uid).update({
-      username: document.getElementById("editName").value.trim(),
-      bio: document.getElementById("editBio").value.trim()
+      username: username,
+      bio: bio,
+      photoURL: selectedPic
     });
 
     alert("Profile saved.");
     go("profile");
 
   } catch (e) {
-    alert(e.message);
+    alert("Save profile error: " + e.message);
   }
 }
 
-// PRIVATE CHAT SYSTEM
+// =====================================
+// PRIVATE CHAT
+// =====================================
 
 function makeChatId(a, b) {
   return [a, b].sort().join("_");
@@ -510,12 +647,10 @@ async function openChat() {
   document.getElementById("messages").innerHTML = "";
 
   go("chat");
-
   watchChatPresence(selectedUser.id);
 
   const chatRef = db.collection("chats").doc(currentChat);
-
-  const ref = chatRef.collection("messages");
+  const messagesRef = chatRef.collection("messages");
 
   try {
     await chatRef.set({
@@ -524,46 +659,55 @@ async function openChat() {
 
     if (unsubscribeMessages) unsubscribeMessages();
 
-    unsubscribeMessages = ref.orderBy("createdAt").onSnapshot(
-      snap => {
-        const box = document.getElementById("messages");
-        box.innerHTML = "";
+    unsubscribeMessages = messagesRef
+      .orderBy("createdAt")
+      .onSnapshot(
+        snap => {
+          const box = document.getElementById("messages");
+          box.innerHTML = "";
 
-        snap.forEach(doc => {
-          const m = doc.data();
+          snap.forEach(doc => {
+            const m = doc.data();
 
-          const div = document.createElement("div");
+            const div = document.createElement("div");
+            div.className = "msg " +
+              (m.senderId === currentUser.uid ? "mine" : "");
 
-          div.className = "msg " +
-            (m.senderId === currentUser.uid ? "mine" : "");
+            const messageText = document.createElement("div");
+            messageText.textContent = m.text || "";
 
-          const messageText = document.createElement("div");
-          messageText.textContent = m.text || "";
+            const time = document.createElement("div");
+            time.className = "msgTime";
+            time.textContent = formatTime(m.createdAt);
 
-          const time = document.createElement("div");
-          time.className = "msgTime";
-          time.textContent = formatTime(m.createdAt);
+            div.append(messageText, time);
+            box.appendChild(div);
+          });
 
-          div.append(messageText, time);
-          box.appendChild(div);
-        });
-
-        box.scrollTop = box.scrollHeight;
-
-      },
-      e => alert("Chat error: " + e.message)
-    );
+          box.scrollTop = box.scrollHeight;
+        },
+        e => alert("Chat error: " + e.message)
+      );
 
   } catch (e) {
     alert("Chat error: " + e.message);
   }
 }
 
+// =====================================
+// SEND MESSAGE
+// =====================================
+
 async function sendMessage() {
   const input = document.getElementById("messageInput");
   const value = input.value.trim();
 
   if (!value || !currentChat || !currentUser) return;
+
+  if (value.length > 1000) {
+    alert("Message is too long. Maximum 1000 characters.");
+    return;
+  }
 
   try {
     await db.collection("chats")
@@ -582,9 +726,13 @@ async function sendMessage() {
   }
 }
 
+// =====================================
 // CHAT LIST
+// =====================================
 
 async function loadChatsInto(boxId) {
+  if (!currentUser) return;
+
   const box = document.getElementById(boxId);
   box.innerHTML = "Loading chats...";
 
@@ -626,7 +774,6 @@ async function loadChatsInto(boxId) {
       if (!userSnap.exists) continue;
 
       const userData = userSnap.data();
-
       const status = await getPresence(otherUid);
 
       const timeValue = latest.createdAt &&
@@ -637,7 +784,7 @@ async function loadChatsInto(boxId) {
       entries.push({
         uid: otherUid,
         user: userData,
-        status,
+        status: status,
         lastMessage: latest.text || "Message",
         sortTime: timeValue
       });
@@ -689,7 +836,7 @@ async function loadChatsInto(boxId) {
     }
 
   } catch (e) {
-    box.textContent = e.message;
+    box.textContent = "Chats error: " + e.message;
   }
 }
 
@@ -698,5 +845,4 @@ function loadChats() {
 }
 
 function loadRecentChats() {
-  loadChatsInto("recentChats");
-}
+  loadChatsInto("
