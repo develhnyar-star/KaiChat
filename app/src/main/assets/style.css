@@ -79,7 +79,7 @@ header {
 }
 
 #app-header button {
-  background: #ffffff;
+  background: white;
   color: #075bea;
 }
 
@@ -171,8 +171,9 @@ header {
 .bottom button {
   background: transparent;
   color: #718096;
-  padding: 8px 5px;
-  font-size: 12px;
+  padding: 8px 3px;
+  font-size: 11px;
+  flex: 1;
 }
 
 .hidden {
@@ -184,7 +185,6 @@ header {
   flex-direction: column;
   height: 100dvh;
   padding: 0;
-  padding-bottom: 0;
   overflow: hidden;
 }
 
@@ -402,4 +402,117 @@ header {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+/* =========================
+   KAICHAT REELS DESIGN
+========================= */
+
+#reels.page {
+  padding: 0;
+  padding-bottom: 80px;
+  background: #080b12;
+  color: white;
+  min-height: calc(100dvh - 65px);
+}
+
+#reels.active {
+  display: block;
+}
+
+.reels-heading {
+  padding: 16px 18px;
+  background: #080b12;
+}
+
+.reels-heading h2 {
+  font-size: 25px;
+  color: white;
+}
+
+.reels-heading p {
+  color: #aab4c5;
+  font-size: 13px;
+  margin-top: 5px;
+}
+
+#reelsFeed {
+  width: 100%;
+}
+
+.reels-empty {
+  min-height: 65dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 25px;
+  color: white;
+}
+
+.reels-empty h3 {
+  margin-top: 18px;
+  font-size: 22px;
+}
+
+.reels-empty p {
+  color: #aab4c5;
+  font-size: 14px;
+  margin-top: 9px;
+}
+
+/* Future video card design */
+
+.reel-card {
+  position: relative;
+  width: 100%;
+  height: 75dvh;
+  background: #101827;
+  overflow: hidden;
+}
+
+.reel-card video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.reel-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 20px;
+  color: white;
+  background: linear-gradient(
+    transparent 55%,
+    #000000b5 100%
+  );
+}
+
+.reel-actions {
+  position: absolute;
+  right: 14px;
+  bottom: 85px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.reel-actions button {
+  background: #ffffff22;
+  color: white;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  font-size: 19px;
+}
+
+.reel-caption {
+  max-width: 75%;
+  font-size: 14px;
+  line-height: 1.5;
 }
