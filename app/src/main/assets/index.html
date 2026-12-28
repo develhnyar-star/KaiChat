@@ -9,11 +9,6 @@
 </head>
 <body>
 
-  <div id="splash">
-    <h1>KaiChat</h1>
-    <p>Connect with everyone</p>
-  </div>
-
   <header id="appHeader">
     <h2>KaiChat</h2>
     <button onclick="logout()">Logout</button>
@@ -21,113 +16,67 @@
 
   <main>
 
-    <!-- LOGIN -->
     <section id="login" class="page">
       <h2>Welcome to KaiChat</h2>
-
       <input id="loginEmail" type="email" placeholder="Email">
       <input id="loginPassword" type="password" placeholder="Password">
-
       <button onclick="login()">Login</button>
       <button onclick="go('signup')">Create Account</button>
       <button onclick="googleLogin()">Continue with Google</button>
       <button onclick="resetPassword()">Forgot Password?</button>
-
       <p id="authStatus"></p>
     </section>
 
-    <!-- SIGNUP -->
     <section id="signup" class="page">
       <h2>Create Account</h2>
-
       <input id="signupName" type="text" placeholder="Your name">
       <input id="signupEmail" type="email" placeholder="Email">
       <input id="signupPassword" type="password" placeholder="Password">
-
       <button onclick="createAccount()">Sign Up</button>
       <button onclick="go('login')">Back to Login</button>
     </section>
 
-    <!-- HOME -->
     <section id="home" class="page">
       <h2>Home</h2>
       <div id="recentChats"></div>
     </section>
 
-    <!-- USERS -->
     <section id="users" class="page">
       <h2>Users</h2>
       <div id="usersList"></div>
     </section>
 
-    <!-- CHATS -->
     <section id="chats" class="page">
       <h2>Chats</h2>
       <div id="chatList"></div>
     </section>
 
-    <!-- CHAT ROOM -->
     <section id="chat" class="page">
-      <div id="chatMessages"></div>
-
-      <input
-        id="messageInput"
-        type="text"
-        placeholder="Write a message"
-      >
-
+      <div id="messages"></div>
+      <input id="messageInput" type="text" placeholder="Write a message">
       <button onclick="sendMessage()">Send</button>
     </section>
 
-    <!-- REELS -->
-    <section id="reels" class="page reels-page">
-      <div class="reels-heading">
-        <h2>Reels</h2>
-        <p>Discover short videos</p>
-      </div>
-
-      <div class="reel-upload">
-        <h3>Upload a Reel</h3>
-
-        <input
-          id="reelCaption"
-          type="text"
-          placeholder="Write a caption"
-        >
-
-        <input
-          id="reelFile"
-          type="file"
-          accept="video/mp4,video/webm,video/quicktime"
-        >
-
-        <button onclick="uploadReel()">Upload Video</button>
-        <p id="reelStatus"></p>
-      </div>
-
-      <div id="reelsFeed">
-        <div class="reels-empty">
-          <div style="font-size:50px">▶</div>
-          <h3>No Reels Yet</h3>
-          <p>Videos will appear here when available.</p>
-        </div>
-      </div>
+    <section id="reels" class="page">
+      <h2>Reels</h2>
+      <input id="reelCaption" type="text" placeholder="Write a caption">
+      <input id="reelFile" type="file" accept="video/*">
+      <button onclick="uploadReel()">Upload Video</button>
+      <p id="reelStatus"></p>
+      <div id="reelsFeed"></div>
     </section>
 
-    <!-- PROFILE -->
     <section id="profile" class="page">
       <h2>Profile</h2>
       <div id="profileContent"></div>
     </section>
 
-    <!-- SETTINGS -->
     <section id="settings" class="page">
       <h2>Settings</h2>
     </section>
 
   </main>
 
-  <!-- BOTTOM NAVIGATION -->
   <nav id="bottomNav">
     <button onclick="go('home')">Home</button>
     <button onclick="go('chats')">Chats</button>
@@ -137,14 +86,12 @@
     <button onclick="go('settings')">Settings</button>
   </nav>
 
-  <!-- FIREBASE -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 
-  <!-- KAICHAT APP -->
   <script src="app.js"></script>
 
 </body>
