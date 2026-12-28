@@ -4,44 +4,107 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#080f1e">
-<title>KaiChat</title>
+<meta name="theme-color" content="#075bea">
+<title>KaiChat 1.2</title>
 <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
+<!-- SPLASH SCREEN -->
+<section id="splash" class="splash">
+  <div class="splash-logo">
+    <div class="logo-circle">K•••</div>
+    <h1>KaiChat</h1>
+    <p>Connect • Chat • Share</p>
+  </div>
+  <div class="splash-loader"></div>
+  <p>Welcome to KaiChat...</p>
+</section>
+
+<!-- HEADER -->
 <header id="app-header">
   <span>KaiChat</span>
   <button onclick="go('users')">Users</button>
 </header>
 
+<!-- LOGIN -->
 <section id="login" class="page active">
-  <div class="center">
-    <h1 class="blue">KaiChat</h1>
-    <p>Connect • Chat • Share</p>
+
+  <div class="login-logo">
+    <div class="logo-circle">K•••</div>
+    <h1>KaiChat</h1>
+    <h2>Welcome Back!</h2>
+    <p>Login to continue</p>
   </div>
-  <div class="card">
-    <h2>Login</h2>
-    <input id="loginEmail" type="email" placeholder="Email">
-    <input id="loginPassword" type="password" placeholder="Password">
-    <button onclick="login()">Login</button>
-    <p class="center">OR</p>
-    <button onclick="go('signup')">Create New Account</button>
+
+  <div class="card login-card">
+
+    <input
+      id="loginEmail"
+      type="email"
+      placeholder="Email Address"
+      autocomplete="email"
+    >
+
+    <div class="password-box">
+      <input
+        id="loginPassword"
+        type="password"
+        placeholder="Password"
+        autocomplete="current-password"
+      >
+      <button type="button"
+        onclick="togglePassword('loginPassword',this)">◉</button>
+    </div>
+
+    <button class="primary-btn" onclick="login()">
+      Login
+    </button>
+
+    <div class="or-divider">OR</div>
+
+    <button class="google-btn" onclick="googleLogin()">
+      <b>G</b> Continue with Google
+    </button>
+
+    <button class="create-btn" onclick="go('signup')">
+      Create Account
+    </button>
+
+    <p class="forgot" onclick="resetPassword()">
+      Forgot Password?
+    </p>
+
   </div>
 </section>
 
+<!-- SIGNUP -->
 <section id="signup" class="page">
   <div class="card">
     <h2>Create Account</h2>
+
     <input id="newName" placeholder="Username">
     <input id="newEmail" type="email" placeholder="Email">
-    <input id="newPassword" type="password" placeholder="Password">
-    <button onclick="signup()">Create Account</button>
-    <p onclick="go('login')">Already have an account? Login</p>
+
+    <div class="password-box">
+      <input id="newPassword" type="password"
+        placeholder="Password">
+      <button type="button"
+        onclick="togglePassword('newPassword',this)">◉</button>
+    </div>
+
+    <button class="primary-btn" onclick="signup()">
+      Create Account
+    </button>
+
+    <p onclick="go('login')">
+      Already have an account? Login
+    </p>
   </div>
 </section>
 
+<!-- HOME -->
 <section id="home" class="page">
   <div class="card center">
     <h2>Welcome to KaiChat</h2>
@@ -53,16 +116,19 @@
   <div id="recentChats"></div>
 </section>
 
+<!-- USERS -->
 <section id="users" class="page">
   <h2>All Users</h2>
   <div id="usersList">Loading users...</div>
 </section>
 
+<!-- CHATS -->
 <section id="chats" class="page">
   <h2>Your Chats</h2>
   <div id="chatList">Loading chats...</div>
 </section>
 
+<!-- USER PROFILE -->
 <section id="userProfile" class="page">
   <div class="card center">
     <button onclick="userOptions()">⋮</button>
@@ -74,6 +140,7 @@
   </div>
 </section>
 
+<!-- MY PROFILE -->
 <section id="profile" class="page">
   <div class="card center">
     <img id="myPic" class="avatar large" src="">
@@ -84,6 +151,7 @@
   </div>
 </section>
 
+<!-- EDIT PROFILE -->
 <section id="edit" class="page">
   <div class="card">
     <h2>Edit Profile</h2>
@@ -95,6 +163,7 @@
   </div>
 </section>
 
+<!-- SETTINGS -->
 <section id="settings" class="page">
   <div class="card">
     <h2>Settings</h2>
@@ -102,6 +171,7 @@
   </div>
 </section>
 
+<!-- CHAT -->
 <section id="chat" class="page">
   <header>
     <span onclick="go('chats')">←</span>
@@ -120,18 +190,34 @@
   </div>
 </section>
 
+<!-- BOTTOM NAVIGATION -->
 <nav id="bottom" class="bottom hidden">
-  <button onclick="go('home')">⌂<br>Home</button>
+  <button onclick="go('chats')">●<br>Chats</button>
+  <button onclick="go('users')">♙<br>Users</button>
   <button onclick="go('profile')">●<br>Profile</button>
-  <button onclick="go('edit')">✎<br>Edit</button>
   <button onclick="go('settings')">⚙<br>Settings</button>
-  <button onclick="logout()">⇥<br>Logout</button>
 </nav>
 
+<!-- FIREBASE -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+<script>
+function togglePassword(id,button) {
+  const field = document.getElementById(id);
+  field.type = field.type === "password" ? "text" : "password";
+  button.textContent = field.type === "password" ? "◉" : "◎";
+}
+
+window.addEventListener("load", function() {
+  setTimeout(function() {
+    const splash = document.getElementById("splash");
+    if (splash) splash.style.display = "none";
+  }, 1800);
+});
+</script>
 
 <script src="app.js"></script>
 
