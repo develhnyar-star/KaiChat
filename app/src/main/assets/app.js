@@ -42,6 +42,56 @@ function formatMessageTime(timestamp) {
   });
 }
 
+// ===== MESSAGE DATE =====
+
+function formatMessageDate(timestamp) {
+  if (!timestamp || typeof timestamp.toDate !== "function") {
+    return "";
+  }
+
+  const date = timestamp.toDate();
+  const today = new Date();
+  const yesterday = new Date();
+
+  yesterday.setDate(today.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) {
+    return "Today";
+  }
+
+  if (date.toDateString() === yesterday.toDateString()) {
+    return "Yesterday";
+  }
+
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  });
+}
+
+// ===== DATE SEPARATOR =====
+
+function makeDateSeparator(dateText) {
+  const separator = document.createElement("div");
+
+  separator.style.cssText =
+    "text-align:center;margin:16px 0;" +
+    "font-size:12px;color:#888;";
+
+  const label = document.createElement("span");
+
+  label.style.cssText =
+    "display:inline-block;padding:5px 14px;" +
+    "border-radius:20px;background:#777;" +
+    "color:white;";
+
+  label.textContent = dateText;
+  separator.appendChild(label);
+
+  return separator;
+}
+
 // ===== NAVIGATION =====
 
 function go(page) {
@@ -474,9 +524,18 @@ async function openChat(chatId, name) {
       const box = el("messages");
       box.innerHTML = "";
 
+      let lastDate = "";
+
       snapshot.forEach(doc => {
         const data = doc.data();
         const mine = data.senderId === uid;
+
+        const dateText = formatMessageDate(data.createdAt);
+
+        if (dateText && dateText !== lastDate) {
+          box.appendChild(makeDateSeparator(dateText));
+          lastDate = dateText;
+        }
 
         const profile = profiles[data.senderId] || {};
 
