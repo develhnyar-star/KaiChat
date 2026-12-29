@@ -1,7 +1,4 @@
-// =====================================
-// KAICHAT - COMPLETE APP.JS
-// Firebase Auth + Firestore Chat + Profile
-// =====================================
+// KaiChat — Login, Chat and Profile
 
 const firebaseConfig = {
   apiKey: "AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
@@ -13,7 +10,7 @@ const firebaseConfig = {
 };
 
 const KAI_CHAT_LOGO =
-"https://res.cloudinary.com/ll8ijq0e/image/upload/f_auto,q_auto/1000050742";
+  "https://res.cloudinary.com/ll8ijq0e/image/upload/f_auto,q_auto/1000050742";
 
 if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
@@ -28,35 +25,24 @@ let currentChatUser = null;
 let messageListener = null;
 let chatListener = null;
 
-// ---------- HELPERS ----------
-
-function getElement(id) {
+function el(id) {
   return document.getElementById(id);
 }
 
 function escapeHTML(value) {
-  return String(value || "").replace(/[&<>"']/g, function(c) {
-    return {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    }[c];
-  });
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
 }
 
 function setStatus(message) {
-  const status = getElement("authStatus");
-  if (status) status.textContent = message;
-}
-
-function showApp() {
-  const header = getElement("appHeader");
-  const nav = getElement("bottomNav");
-
-  if (header) header.style.display = currentUser ? "flex" : "none";
-  if (nav) nav.classList.toggle("hidden", !currentUser);
+  if (el("authStatus")) {
+    el("authStatus").textContent = message;
+  }
 }
 
 // ---------- NAVIGATION ----------
@@ -66,8 +52,17 @@ function go(page) {
     section.classList.remove("active");
   });
 
-  const target = getElement(page);
-  if (target) target.classList.add("active");
+  if (el(page)) el(page).classList.add("active");
+
+  if (page !== "chat" && messageListener) {
+    messageListener();
+    messageListener = null;
+  }
+
+  if (page !== "chats" && chatListener) {
+    chatListener();
+    chatListener = null;
+  }
 
   if (page === "users") loadUsers();
   if (page === "chats") loadChats();
@@ -80,20 +75,18 @@ window.go = go;
 // ---------- LOGIN ----------
 
 async function kaiLogin() {
-  const email = getElement("loginEmail")?.value.trim();
-  const password = getElement("loginPassword")?.value;
+  const email = el("loginEmail").value.trim();
+  const password = el("loginPassword").value;
 
   if (!email || !password) {
-    setStatus("Email aur password enter karein.");
+    setStatus("Email aur password enter karo.");
     return;
   }
 
   try {
     setStatus("Logging in...");
-
     await auth.signInWithEmailAndPassword(email, password);
-
-    setStatus("Login successful.");
+    setStatus("");
   } catch (error) {
     setStatus(error.message);
   }
@@ -102,27 +95,26 @@ async function kaiLogin() {
 window.kaiLogin = kaiLogin;
 window.login = kaiLogin;
 
-// ---------- CREATE ACCOUNT ----------
+// ---------- SIGNUP ----------
 
 async function createAccount() {
-  const name = getElement("signupName")?.value.trim();
-  const email = getElement("signupEmail")?.value.trim();
-  const password = getElement("signupPassword")?.value;
+  const name = el("signupName").value.trim();
+  const email = el("signupEmail").value.trim();
+  const password = el("signupPassword").value;
 
   if (!name || !email || !password) {
-    alert("Please fill all fields.");
+    alert("Sab fields fill karo.");
     return;
   }
 
   if (password.length < 6) {
-    alert("Password must be at least 6 characters.");
+    alert("Password kam se kam 6 characters ka ho.");
     return;
   }
 
   try {
     const result = await auth.createUserWithEmailAndPassword(
-      email,
-      password
+      email, password
     );
 
     await result.user.updateProfile({
@@ -136,9 +128,10 @@ async function createAccount() {
       bio: "",
       photoURL: "",
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
+    }, { merge: true });
 
-    alert("Account created successfully.");
+    go("home");
+    alert("Account created.");
   } catch (error) {
     alert(error.message);
   }
@@ -149,18 +142,18 @@ window.createAccount = createAccount;
 // ---------- PASSWORD RESET ----------
 
 async function resetPassword() {
-  const email = getElement("loginEmail")?.value.trim();
+  const email = el("loginEmail").value.trim();
 
   if (!email) {
-    alert("Pehle email enter karein.");
+    setStatus("Pehle email enter karo.");
     return;
   }
 
   try {
     await auth.sendPasswordResetEmail(email);
-    alert("Password reset email bhej di gayi hai.");
+    setStatus("Password reset email sent.");
   } catch (error) {
-    alert(error.message);
+    setStatus(error.message);
   }
 }
 
@@ -173,10 +166,12 @@ async function logout() {
     if (messageListener) messageListener();
     if (chatListener) chatListener();
 
-    await auth.signOut();
+    messageListener = null;
+    chatListener = null;
     currentChatId = null;
     currentChatUser = null;
-    go("login");
+
+    await auth.signOut();
   } catch (error) {
     alert(error.message);
   }
@@ -188,180 +183,189 @@ window.logout = logout;
 
 auth.onAuthStateChanged(async user => {
   currentUser = user;
-  showApp();
 
-  if (user) {
-    try {
-      const userRef = db.collection("users").doc(user.uid);
-      const userDoc = await userRef.get();
+  el("appHeader").style.display = user ? "flex" : "none";
+  el("bottomNav").classList.toggle("hidden", !user);
 
-      if (!userDoc.exists) {
-        await userRef.set({
-          uid: user.uid,
-          name: user.displayName || "KaiChat User",
-          email: user.email || "",
-          bio: "",
-          photoURL: ""
-        }, { merge: true });
-      }
-
-      go("home");
-      loadUsers();
-      loadRecentChats();
-    } catch (error) {
-      console.error("User setup:", error);
-    }
-  } else {
+  if (!user) {
     go("login");
+    return;
+  }
+
+  try {
+    const ref = db.collection("users").doc(user.uid);
+    const doc = await ref.get();
+
+    if (!doc.exists) {
+      await ref.set({
+        uid: user.uid,
+        name: user.displayName || "KaiChat User",
+        email: user.email || "",
+        bio: "",
+        photoURL: ""
+      }, { merge: true });
+    }
+
+    go("home");
+  } catch (error) {
+    go("home");
+    alert("Profile load error: " + error.message);
   }
 });
 
-// ---------- FIND PEOPLE ----------
+// ---------- FIND USERS ----------
 
 async function loadUsers() {
-  const list = getElement("usersList");
+  const list = el("usersList");
   if (!list || !currentUser) return;
 
-  list.innerHTML = "Loading users...";
+  list.textContent = "Loading users...";
 
   try {
     const snapshot = await db.collection("users").get();
-
     list.innerHTML = "";
 
     snapshot.forEach(doc => {
-      const user = doc.data();
-
       if (doc.id === currentUser.uid) return;
 
-      const name = escapeHTML(user.name || "KaiChat User");
-      const email = escapeHTML(user.email || "");
-      const photo = escapeHTML(user.photoURL || KAI_CHAT_LOGO);
+      const user = doc.data();
+      const card = document.createElement("div");
+      card.className = "user-card";
 
-      list.innerHTML += `
-        <div class="user-card">
-          <img src="${photo}"
-               style="width:48px;height:48px;border-radius:50%;object-fit:cover;">
-          <span>${name}</span>
-          <small>${email}</small>
-          <button onclick="startChat('${doc.id}')">
-            Message
-          </button>
-        </div>
-      `;
+      const img = document.createElement("img");
+      img.src = user.photoURL || KAI_CHAT_LOGO;
+      img.style.cssText =
+        "width:48px;height:48px;border-radius:50%;object-fit:cover";
+
+      const name = document.createElement("strong");
+      name.textContent = user.name || "KaiChat User";
+
+      const button = document.createElement("button");
+      button.textContent = "Message";
+      button.onclick = () => startChat(doc.id);
+
+      card.append(img, name, button);
+      list.appendChild(card);
     });
 
-    if (!list.innerHTML) list.innerHTML = "No other users found.";
+    if (!list.children.length) {
+      list.textContent = "No other users found.";
+    }
   } catch (error) {
-    list.textContent = "Users load nahi hue: " + error.message;
+    list.textContent = error.message;
   }
 }
 
 // ---------- START CHAT ----------
 
 async function startChat(uid) {
-  if (!currentUser || !uid) return;
+  if (!currentUser || uid === currentUser.uid) return;
 
   try {
-    const otherDoc = await db.collection("users").doc(uid).get();
+    const other = await db.collection("users").doc(uid).get();
 
-    if (!otherDoc.exists) {
+    if (!other.exists) {
       alert("User nahi mila.");
       return;
     }
 
-    currentChatUser = {
-      uid: uid,
-      ...otherDoc.data()
-    };
+    currentChatUser = other.data();
 
     const ids = [currentUser.uid, uid].sort();
-    currentChatId = ids.join("_");
+    const chatId = ids.join("_");
+    const ref = db.collection("chats").doc(chatId);
 
-    await db.collection("chats").doc(currentChatId).set({
+    await ref.set({
       participants: ids,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 
-    const chatName = getElement("chatName");
-    if (chatName) {
-      chatName.textContent = currentChatUser.name || "Chat";
-    }
+    currentChatId = chatId;
+    el("chatName").textContent = currentChatUser.name || "Chat";
+    el("chatPresence").textContent = "";
+    el("messageInput").value = "";
 
     go("chat");
     loadMessages();
   } catch (error) {
-    alert("Chat open nahi hui: " + error.message);
+    alert("Chat error: " + error.message);
   }
 }
 
 window.startChat = startChat;
+window.openExistingChat = startChat;
 
-// ---------- LOAD CHATS ----------
+// ---------- CHAT LIST ----------
 
-async function loadChats() {
-  const list = getElement("chatList");
+function renderChatList(snapshot, list) {
+  if (!currentUser) return;
+
+  list.innerHTML = "";
+
+  const docs = snapshot.docs.slice().sort((a, b) => {
+    const at = a.data().updatedAt?.toMillis?.() || 0;
+    const bt = b.data().updatedAt?.toMillis?.() || 0;
+    return bt - at;
+  });
+
+  if (!docs.length) {
+    list.textContent = "No chats yet.";
+    return;
+  }
+
+  docs.forEach(async doc => {
+    const data = doc.data();
+    const otherId = (data.participants || [])
+      .find(id => id !== currentUser.uid);
+
+    if (!otherId) return;
+
+    const card = document.createElement("div");
+    card.className = "chat-card";
+
+    const name = document.createElement("strong");
+    name.textContent = "KaiChat User";
+
+    const preview = document.createElement("p");
+    preview.textContent = data.lastMessage || "Start chatting";
+
+    const button = document.createElement("button");
+    button.textContent = "Open Chat";
+    button.onclick = () => startChat(otherId);
+
+    card.append(name, preview, button);
+    list.appendChild(card);
+
+    try {
+      const other = await db.collection("users").doc(otherId).get();
+      if (other.exists) {
+        name.textContent = other.data().name || "KaiChat User";
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  });
+}
+
+function loadChats() {
+  const list = el("chatList");
   if (!list || !currentUser) return;
-
-  list.innerHTML = "Loading chats...";
 
   if (chatListener) chatListener();
 
-  try {
-    chatListener = db.collection("chats")
-      .where("participants", "array-contains", currentUser.uid)
-      .onSnapshot(async snapshot => {
-        list.innerHTML = "";
+  list.textContent = "Loading chats...";
 
-        const chats = snapshot.docs.sort((a, b) => {
-          const at = a.data().updatedAt?.toMillis?.() || 0;
-          const bt = b.data().updatedAt?.toMillis?.() || 0;
-          return bt - at;
-        });
-
-        for (const doc of chats) {
-          const data = doc.data();
-          const otherId = (data.participants || [])
-            .find(id => id !== currentUser.uid);
-
-          if (!otherId) continue;
-
-          const otherDoc = await db.collection("users")
-            .doc(otherId).get();
-
-          const other = otherDoc.exists ? otherDoc.data() : {};
-          const name = escapeHTML(other.name || "KaiChat User");
-
-          list.innerHTML += `
-            <div class="chat-card">
-              <strong>${name}</strong>
-              <p>${escapeHTML(data.lastMessage || "Start chatting")}</p>
-              <button onclick="openExistingChat('${otherId}')">
-                Open Chat
-              </button>
-            </div>
-          `;
-        }
-
-        if (!chats.length) list.innerHTML = "No chats yet.";
-      }, error => {
-        list.textContent = "Chats load nahi hue: " + error.message;
-      });
-  } catch (error) {
-    list.textContent = error.message;
-  }
+  chatListener = db.collection("chats")
+    .where("participants", "array-contains", currentUser.uid)
+    .onSnapshot(snapshot => {
+      renderChatList(snapshot, list);
+    }, error => {
+      list.textContent = error.message;
+    });
 }
-
-async function openExistingChat(uid) {
-  await startChat(uid);
-}
-
-window.openExistingChat = openExistingChat;
-
-// ---------- RECENT CHATS ----------
 
 async function loadRecentChats() {
-  const list = getElement("recentChats");
+  const list = el("recentChats");
   if (!list || !currentUser) return;
 
   try {
@@ -369,34 +373,7 @@ async function loadRecentChats() {
       .where("participants", "array-contains", currentUser.uid)
       .get();
 
-    list.innerHTML = "";
-
-    const chats = snapshot.docs.slice(0, 5);
-
-    for (const doc of chats) {
-      const data = doc.data();
-      const otherId = (data.participants || [])
-        .find(id => id !== currentUser.uid);
-
-      if (!otherId) continue;
-
-      const otherDoc = await db.collection("users")
-        .doc(otherId).get();
-
-      const name = otherDoc.exists
-        ? escapeHTML(otherDoc.data().name || "KaiChat User")
-        : "KaiChat User";
-
-      list.innerHTML += `
-        <div>
-          <strong>${name}</strong>
-          <p>${escapeHTML(data.lastMessage || "Start chatting")}</p>
-          <button onclick="openExistingChat('${otherId}')">Open</button>
-        </div>
-      `;
-    }
-
-    if (!chats.length) list.textContent = "No recent chats.";
+    renderChatList(snapshot, list);
   } catch (error) {
     list.textContent = error.message;
   }
@@ -405,12 +382,12 @@ async function loadRecentChats() {
 // ---------- MESSAGES ----------
 
 function loadMessages() {
-  const box = getElement("messages");
+  const box = el("messages");
   if (!box || !currentChatId) return;
 
   if (messageListener) messageListener();
 
-  box.innerHTML = "Loading messages...";
+  box.textContent = "Loading messages...";
 
   messageListener = db.collection("chats")
     .doc(currentChatId)
@@ -421,56 +398,65 @@ function loadMessages() {
 
       snapshot.forEach(doc => {
         const message = doc.data();
-        const mine = message.uid === currentUser.uid;
 
-        box.innerHTML += `
-          <div style="
-            text-align:${mine ? "right" : "left"};
-            margin:10px;
-          ">
-            <span style="
-              display:inline-block;
-              padding:10px;
-              border-radius:12px;
-              background:${mine ? "#d6f8d6" : "#eeeeee"};
-              color:#111;
-            ">
-              ${escapeHTML(message.text)}
-            </span>
-          </div>
-        `;
+        const mine =
+          (message.senderId || message.uid) === currentUser?.uid;
+
+        const row = document.createElement("div");
+        row.style.textAlign = mine ? "right" : "left";
+        row.style.margin = "10px";
+
+        const bubble = document.createElement("span");
+        bubble.style.cssText =
+          "display:inline-block;padding:10px;border-radius:12px;" +
+          "color:#111;max-width:85%;overflow-wrap:anywhere;";
+
+        bubble.style.background = mine ? "#d6f8d6" : "#eeeeee";
+        bubble.textContent = message.text || "";
+
+        row.appendChild(bubble);
+        box.appendChild(row);
       });
 
       box.scrollTop = box.scrollHeight;
     }, error => {
-      box.textContent = "Messages load nahi hue: " + error.message;
+      box.textContent = "Messages error: " + error.message;
     });
 }
 
 async function sendMessage() {
-  const input = getElement("messageInput");
-  const text = input?.value.trim();
+  const input = el("messageInput");
+  const text = input.value.trim();
 
   if (!currentUser || !currentChatId || !text) return;
 
+  if (text.length > 1000) {
+    alert("Message 1000 characters se chhota rakho.");
+    return;
+  }
+
+  const chatId = currentChatId;
+  const uid = currentUser.uid;
+
   try {
     await db.collection("chats")
-      .doc(currentChatId)
+      .doc(chatId)
       .collection("messages")
       .add({
-        uid: currentUser.uid,
+        senderId: uid,
         text: text,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
 
-    await db.collection("chats").doc(currentChatId).set({
+    input.value = "";
+
+    await db.collection("chats").doc(chatId).set({
       lastMessage: text,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 
-    input.value = "";
   } catch (error) {
-    alert("Message send nahi hua: " + error.message);
+    alert("Message error: " + error.message);
   }
 }
 
@@ -479,7 +465,7 @@ window.sendMessage = sendMessage;
 // ---------- PROFILE ----------
 
 async function showProfile() {
-  const box = getElement("profileContent");
+  const box = el("profileContent");
   if (!box || !currentUser) return;
 
   try {
@@ -495,44 +481,36 @@ async function showProfile() {
     box.innerHTML = `
       <div style="text-align:center;padding:15px;">
         <img id="profilePhotoPreview"
-             src="${escapeHTML(photo)}"
-             style="width:110px;height:110px;border-radius:50%;object-fit:cover;">
-
-        <h3>${escapeHTML(name)}</h3>
+          src="${escapeHTML(photo)}"
+          style="width:110px;height:110px;border-radius:50%;object-fit:cover;">
 
         <input id="editProfileName"
-               type="text"
-               placeholder="Your name"
-               value="${escapeHTML(name)}">
+          type="text"
+          placeholder="Your name"
+          value="${escapeHTML(name)}">
 
         <textarea id="editProfileBio"
-                  placeholder="Write your bio">${escapeHTML(bio)}</textarea>
+          placeholder="Your bio">${escapeHTML(bio)}</textarea>
 
         <input id="profilePhotoFile"
-               type="file"
-               accept="image/png,image/jpeg,image/webp">
+          type="file"
+          accept="image/png,image/jpeg,image/webp">
 
         <button onclick="saveProfile()">Save Profile</button>
         <p id="profileStatus"></p>
       </div>
     `;
 
-    const fileInput = getElement("profilePhotoFile");
-
-    fileInput?.addEventListener("change", function() {
-      const file = this.files?.[0];
+    el("profilePhotoFile").addEventListener("change", function() {
+      const file = this.files[0];
       if (!file) return;
-
-      if (!file.type.startsWith("image/")) {
-        alert("Please select an image.");
-        return;
-      }
 
       const reader = new FileReader();
 
       reader.onload = event => {
-        const preview = getElement("profilePhotoPreview");
-        if (preview) preview.src = event.target.result;
+        el("profilePhotoPreview").src = event.target.result;
+        el("profileStatus").textContent =
+          "Photo preview only. Online upload not configured.";
       };
 
       reader.readAsDataURL(file);
@@ -546,18 +524,16 @@ async function showProfile() {
 async function saveProfile() {
   if (!currentUser) return;
 
-  const name = getElement("editProfileName")?.value.trim();
-  const bio = getElement("editProfileBio")?.value.trim();
-  const status = getElement("profileStatus");
+  const name = el("editProfileName").value.trim();
+  const bio = el("editProfileBio").value.trim();
+  const status = el("profileStatus");
 
   if (!name) {
-    if (status) status.textContent = "Name enter karein.";
+    status.textContent = "Name enter karo.";
     return;
   }
 
   try {
-    if (status) status.textContent = "Saving...";
-
     await db.collection("users").doc(currentUser.uid).set({
       name: name,
       bio: bio,
@@ -568,9 +544,9 @@ async function saveProfile() {
       displayName: name
     });
 
-    if (status) status.textContent = "Profile saved successfully.";
+    status.textContent = "Name aur bio save ho gaye.";
   } catch (error) {
-    if (status) status.textContent = error.message;
+    status.textContent = error.message;
   }
 }
 
@@ -580,12 +556,8 @@ window.saveProfile = saveProfile;
 // ---------- REELS ----------
 
 function uploadReel() {
-  const status = getElement("reelStatus");
-
-  if (status) {
-    status.textContent =
-      "Video upload abhi configure nahi hai. Iske liye video hosting setup chahiye.";
-  }
+  el("reelStatus").textContent =
+    "Video upload abhi configure nahi hai.";
 }
 
 window.uploadReel = uploadReel;
