@@ -12,7 +12,9 @@ const firebaseConfig = {
 const CLOUD_NAME = "ll8ijq0e";
 const UPLOAD_PRESET = "kaichat_profile_v2";
 
-firebase.initializeApp(firebaseConfig);
+if (!firebase.apps.length) {
+  firebase.initializeApp(firebaseConfig);
+}
 
 const auth = firebase.auth();
 const db = firebase.firestore();
@@ -22,19 +24,38 @@ let activeChatId = null;
 let stopMessages = null;
 let stopChats = null;
 let chatsCache = [];
-let renderVersion = 0;
 let chatVersion = 0;
+
+// ===== HELPERS =====
 
 function el(id) {
   return document.getElementById(id);
 }
 
-// ===== MESSAGE TIME =====
+function makeAvatar(name, photoURL, size = 48) {
+  const avatar = document.createElement("div");
+
+  avatar.style.cssText =
+    `width:${size}px;height:${size}px;border-radius:50%;` +
+    "overflow:hidden;flex-shrink:0;background:#075bea;" +
+    "color:white;display:flex;align-items:center;" +
+    "justify-content:center;font-size:20px;";
+
+  avatar.textContent = (name || "U").charAt(0).toUpperCase();
+
+  if (photoURL) {
+    const img = document.createElement("img");
+    img.alt = "Profile picture";
+    img.style.cssText = "width:100%;height:100%;object-fit:cover;";
+    img.src = photoURL;
+    img.onload = () => avatar.replaceChildren(img);
+  }
+
+  return avatar;
+}
 
 function formatMessageTime(timestamp) {
-  if (!timestamp || typeof timestamp.toDate !== "function") {
-    return "Sending...";
-  }
+  if (!timestamp || !timestamp.toDate) return "Sending...";
 
   return timestamp.toDate().toLocaleTimeString("en-US", {
     hour: "numeric",
@@ -43,12 +64,8 @@ function formatMessageTime(timestamp) {
   });
 }
 
-// ===== MESSAGE DATE =====
-
 function formatMessageDate(timestamp) {
-  if (!timestamp || typeof timestamp.toDate !== "function") {
-    return "";
-  }
+  if (!timestamp || !timestamp.toDate) return "";
 
   const date = timestamp.toDate();
   const today = new Date();
@@ -56,13 +73,8 @@ function formatMessageDate(timestamp) {
 
   yesterday.setDate(today.getDate() - 1);
 
-  if (date.toDateString() === today.toDateString()) {
-    return "Today";
-  }
-
-  if (date.toDateString() === yesterday.toDateString()) {
-    return "Yesterday";
-  }
+  if (date.toDateString() === today.toDateString()) return "Today";
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
 
   return date.toLocaleDateString("en-GB", {
     day: "numeric",
@@ -71,26 +83,11 @@ function formatMessageDate(timestamp) {
   });
 }
 
-// ===== DATE SEPARATOR =====
-
-function makeDateSeparator(dateText) {
-  const separator = document.createElement("div");
-
-  separator.style.cssText =
-    "text-align:center;margin:16px 0;" +
-    "font-size:12px;color:#888;";
-
-  const label = document.createElement("span");
-
-  label.style.cssText =
-    "display:inline-block;padding:5px 14px;" +
-    "border-radius:20px;background:#777;" +
-    "color:white;";
-
-  label.textContent = dateText;
-  separator.appendChild(label);
-
-  return separator;
+function makeDateSeparator(text) {
+  const div = document.createElement("div");
+  div.style.cssText = "text-align:center;margin:15px;color:#888;";
+  div.textContent = text;
+  return div;
 }
 
 // ===== NAVIGATION =====
@@ -109,42 +106,24 @@ function go(page) {
 
   if (el(page)) el(page).classList.add("active");
 
+  const header = el("appHeader");
+  const nav = el("bottomNav");
+
+  if (header) header.style.display =
+    currentUser && page !== "login" && page !== "signup"
+      ? "flex" : "none";
+
+  if (nav) {
+    nav.classList.toggle(
+      "hidden",
+      !currentUser || page === "login" || page === "signup"
+    );
+  }
+
   if (page === "users") loadUsers();
   if (page === "profile") showProfile();
   if (page === "chats" || page === "home") renderChats();
-}
-
-// ===== PROFILE AVATAR =====
-
-function makeAvatar(name, photoURL, size = 48) {
-  const avatar = document.createElement("div");
-
-  avatar.style.cssText =
-    `width:${size}px;height:${size}px;` +
-    "border-radius:50%;overflow:hidden;" +
-    "flex-shrink:0;background:#075eaa;" +
-    "color:white;display:flex;align-items:center;" +
-    "justify-content:center;font-size:20px;";
-
-  avatar.textContent =
-    (name || "U").charAt(0).toUpperCase();
-
-  if (photoURL) {
-    const photo = document.createElement("img");
-
-    photo.alt = (name || "User") + " profile picture";
-
-    photo.style.cssText =
-      "width:100%;height:100%;object-fit:cover;";
-
-    photo.onload = () => {
-      avatar.replaceChildren(photo);
-    };
-
-    photo.src = photoURL;
-  }
-
-  return avatar;
+  if (page === "reels") loadReels();
 }
 
 // ===== LOGIN =====
@@ -169,7 +148,7 @@ async function kaiLogin() {
   }
 }
 
-// ===== CREATE ACCOUNT =====
+// ===== SIGNUP =====
 
 async function createAccount() {
   const name = el("signupName").value.trim();
@@ -187,27 +166,22 @@ async function createAccount() {
   }
 
   try {
-    const result =
-      await auth.createUserWithEmailAndPassword(
-        email, password
-      );
+    const result = await auth.createUserWithEmailAndPassword(
+      email, password
+    );
 
-    await result.user.updateProfile({
-      displayName: name
-    });
+    await result.user.updateProfile({ displayName: name });
 
-    await db.collection("users")
-      .doc(result.user.uid).set({
-        name: name,
-        bio: "",
-        photoURL: "",
-        updatedAt:
-          firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
+    await db.collection("users").doc(result.user.uid).set({
+      name,
+      bio: "",
+      photoURL: "",
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
 
     go("home");
   } catch (error) {
-    alert("Error: " + error.message);
+    alert("Signup Error: " + error.message);
   }
 }
 
@@ -234,6 +208,12 @@ async function resetPassword() {
 
 async function logout() {
   try {
+    if (stopMessages) stopMessages();
+    if (stopChats) stopChats();
+
+    stopMessages = null;
+    stopChats = null;
+
     await auth.signOut();
   } catch (error) {
     alert(error.message);
@@ -244,15 +224,13 @@ async function logout() {
 
 async function showProfile() {
   const box = el("profileContent");
-
   if (!box || !currentUser) return;
 
   const uid = currentUser.uid;
   box.textContent = "Loading profile...";
 
   try {
-    const doc = await db.collection("users")
-      .doc(uid).get();
+    const doc = await db.collection("users").doc(uid).get();
 
     if (currentUser?.uid !== uid) return;
 
@@ -261,10 +239,8 @@ async function showProfile() {
 
     const photo = document.createElement("img");
     photo.id = "profilePhotoPreview";
-
     photo.style.cssText =
-      "width:110px;height:110px;" +
-      "border-radius:50%;object-fit:cover;";
+      "width:110px;height:110px;border-radius:50%;object-fit:cover;";
 
     if (data.photoURL) {
       photo.src = data.photoURL;
@@ -275,8 +251,7 @@ async function showProfile() {
     const name = document.createElement("input");
     name.id = "editProfileName";
     name.placeholder = "Your name";
-    name.value = data.name ||
-      currentUser.displayName || "";
+    name.value = data.name || currentUser.displayName || "";
 
     const bio = document.createElement("textarea");
     bio.id = "editProfileBio";
@@ -288,16 +263,15 @@ async function showProfile() {
     file.type = "file";
     file.accept = "image/png,image/jpeg,image/webp";
 
-    file.onchange = function() {
+    file.onchange = () => {
       const selected = file.files[0];
       if (!selected) return;
 
       const reader = new FileReader();
 
-      reader.onload = function(e) {
-        photo.src = e.target.result;
+      reader.onload = event => {
+        photo.src = event.target.result;
         photo.style.display = "inline-block";
-
         el("profileStatus").textContent =
           "Photo selected. Save Profile dabao.";
       };
@@ -361,9 +335,7 @@ async function saveProfile() {
       const result = await response.json();
 
       if (!response.ok || !result.secure_url) {
-        throw new Error(
-          result.error?.message || "Photo upload failed."
-        );
+        throw new Error(result.error?.message || "Photo upload failed.");
       }
 
       profile.photoURL = result.secure_url;
@@ -373,8 +345,7 @@ async function saveProfile() {
 
     await db.collection("users").doc(uid).set({
       ...profile,
-      updatedAt:
-        firebase.firestore.FieldValue.serverTimestamp()
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 
     await user.updateProfile({ displayName: name });
@@ -392,7 +363,6 @@ async function saveProfile() {
 
 async function loadUsers() {
   const box = el("usersList");
-
   if (!box || !currentUser) return;
 
   const uid = currentUser.uid;
@@ -403,23 +373,15 @@ async function loadUsers() {
 
   const followersBtn = document.createElement("button");
   followersBtn.textContent = "My Followers";
-  followersBtn.style.margin = "5px";
   followersBtn.onclick = () => showFollowList("followers");
 
   const followingBtn = document.createElement("button");
   followingBtn.textContent = "My Following";
-  followingBtn.style.margin = "5px";
   followingBtn.onclick = () => showFollowList("following");
 
   const peopleBox = document.createElement("div");
 
-  box.append(
-    heading,
-    followersBtn,
-    followingBtn,
-    peopleBox
-  );
-
+  box.append(heading, followersBtn, followingBtn, peopleBox);
   peopleBox.textContent = "Loading users...";
 
   try {
@@ -440,11 +402,9 @@ async function loadUsers() {
       count++;
 
       const row = document.createElement("div");
-
       row.style.cssText =
-        "display:flex;align-items:center;gap:8px;" +
-        "width:100%;margin-bottom:10px;padding:10px;" +
-        "border:1px solid #ddd;border-radius:10px;";
+        "display:flex;align-items:center;gap:8px;padding:10px;" +
+        "border:1px solid #ddd;border-radius:10px;margin-bottom:10px;";
 
       const avatar = makeAvatar(name, data.photoURL);
 
@@ -465,24 +425,19 @@ async function loadUsers() {
 
       try {
         const followingDoc = await db.collection("users")
-          .doc(uid)
-          .collection("following")
-          .doc(otherUid)
-          .get();
+          .doc(uid).collection("following").doc(otherUid).get();
 
         if (currentUser?.uid !== uid) return;
 
         followBtn.disabled = false;
+        followBtn.textContent = followingDoc.exists
+          ? "Following" : "Follow";
 
-        followBtn.textContent =
-          followingDoc.exists ? "Following" : "Follow";
-
-        followBtn.onclick = () =>
-          toggleFollow(otherUid, followBtn);
+        followBtn.onclick = () => toggleFollow(otherUid, followBtn);
 
       } catch (error) {
         followBtn.textContent = "Error";
-        console.log(error.message);
+        console.log("Follow status:", error.message);
       }
     }
 
@@ -501,42 +456,35 @@ async function toggleFollow(otherUid, button) {
   if (!currentUser || otherUid === currentUser.uid) return;
 
   const uid = currentUser.uid;
-
   button.disabled = true;
 
   const followingRef = db.collection("users")
-    .doc(uid)
-    .collection("following")
-    .doc(otherUid);
+    .doc(uid).collection("following").doc(otherUid);
 
   const followerRef = db.collection("users")
-    .doc(otherUid)
-    .collection("followers")
-    .doc(uid);
+    .doc(otherUid).collection("followers").doc(uid);
 
   try {
     const existing = await followingRef.get();
-
     const batch = db.batch();
 
     if (existing.exists) {
       batch.delete(followingRef);
       batch.delete(followerRef);
-
       await batch.commit();
       button.textContent = "Follow";
-
     } else {
+      const timestamp =
+        firebase.firestore.FieldValue.serverTimestamp();
+
       batch.set(followingRef, {
         uid: otherUid,
-        createdAt:
-          firebase.firestore.FieldValue.serverTimestamp()
+        createdAt: timestamp
       });
 
       batch.set(followerRef, {
-        uid: uid,
-        createdAt:
-          firebase.firestore.FieldValue.serverTimestamp()
+        uid,
+        createdAt: timestamp
       });
 
       await batch.commit();
@@ -555,18 +503,17 @@ async function toggleFollow(otherUid, button) {
 async function showFollowList(type) {
   if (!currentUser) return;
 
+  if (type !== "followers" && type !== "following") return;
+
   const box = el("usersList");
   if (!box) return;
 
   const uid = currentUser.uid;
-
   box.textContent = "Loading " + type + "...";
 
   try {
     const snapshot = await db.collection("users")
-      .doc(uid)
-      .collection(type)
-      .get();
+      .doc(uid).collection(type).get();
 
     if (currentUser?.uid !== uid) return;
 
@@ -584,10 +531,9 @@ async function showFollowList(type) {
 
     if (snapshot.empty) {
       const empty = document.createElement("p");
-      empty.textContent =
-        type === "followers"
-          ? "Abhi koi follower nahi hai."
-          : "Abhi aap kisi ko follow nahi kar rahe.";
+      empty.textContent = type === "followers"
+        ? "Abhi koi follower nahi hai."
+        : "Abhi aap kisi ko follow nahi kar rahe.";
       box.appendChild(empty);
       return;
     }
@@ -596,22 +542,19 @@ async function showFollowList(type) {
       const personUid = item.id;
 
       const userDoc = await db.collection("users")
-        .doc(personUid)
-        .get();
+        .doc(personUid).get();
 
       if (currentUser?.uid !== uid) return;
-
       if (!userDoc.exists) continue;
 
       const data = userDoc.data();
       const name = data.name || "User";
 
       const row = document.createElement("div");
-
       row.style.cssText =
         "display:flex;align-items:center;gap:10px;" +
-        "padding:10px;margin:8px 0;" +
-        "border:1px solid #ddd;border-radius:10px;";
+        "padding:10px;margin:8px 0;border:1px solid #ddd;" +
+        "border-radius:10px;";
 
       const avatar = makeAvatar(name, data.photoURL);
 
@@ -643,7 +586,7 @@ async function startChat(otherUid, otherName) {
 
   try {
     await db.collection("chats").doc(chatId).set({
-      participants: participants
+      participants
     }, { merge: true });
 
     if (currentUser?.uid !== uid) return;
@@ -655,7 +598,7 @@ async function startChat(otherUid, otherName) {
   }
 }
 
-// ===== OPEN CHAT + SENT / SEEN =====
+// ===== OPEN CHAT =====
 
 async function openChat(chatId, name) {
   if (!currentUser) return;
@@ -668,7 +611,7 @@ async function openChat(chatId, name) {
 
   activeChatId = chatId;
 
-  el("chatName").textContent = name;
+  el("chatName").textContent = name || "Chat";
   el("chatPresence").textContent = "";
   el("messageInput").value = "";
   el("messages").textContent = "Loading messages...";
@@ -678,27 +621,16 @@ async function openChat(chatId, name) {
   const profiles = {};
 
   try {
-    const chatDoc = await db.collection("chats")
-      .doc(chatId).get();
-
-    const participants =
-      chatDoc.data()?.participants || [];
+    const chatDoc = await db.collection("chats").doc(chatId).get();
+    const participants = chatDoc.data()?.participants || [];
 
     await Promise.all(participants.map(async id => {
-      try {
-        const doc = await db.collection("users")
-          .doc(id).get();
-
-        if (doc.exists) {
-          profiles[id] = doc.data();
-        }
-      } catch (error) {
-        console.log(error.message);
-      }
+      const doc = await db.collection("users").doc(id).get();
+      if (doc.exists) profiles[id] = doc.data();
     }));
 
   } catch (error) {
-    console.log(error.message);
+    console.log("Profile loading:", error.message);
   }
 
   if (
@@ -707,9 +639,20 @@ async function openChat(chatId, name) {
     version !== chatVersion
   ) return;
 
+  const otherId = Object.keys(profiles).find(id => id !== uid);
+  const otherProfile = otherId ? profiles[otherId] : {};
+
+  const headerAvatar = el("chatHeaderAvatar");
+  if (headerAvatar) {
+    headerAvatar.replaceChildren(
+      makeAvatar(otherProfile.name || name, otherProfile.photoURL, 48)
+    );
+  }
+
+  if (otherProfile.name) el("chatName").textContent = otherProfile.name;
+
   stopMessages = db.collection("chats")
-    .doc(chatId)
-    .collection("messages")
+    .doc(chatId).collection("messages")
     .orderBy("createdAt", "asc")
     .onSnapshot({ includeMetadataChanges: true }, snapshot => {
 
@@ -735,15 +678,11 @@ async function openChat(chatId, name) {
           !(data.seenBy || []).includes(uid)
         ) {
           doc.ref.update({
-            seenBy:
-              firebase.firestore.FieldValue.arrayUnion(uid)
-          }).catch(error => {
-            console.log("Seen Error:", error.message);
-          });
+            seenBy: firebase.firestore.FieldValue.arrayUnion(uid)
+          }).catch(error => console.log("Seen Error:", error.message));
         }
 
-        const dateText =
-          formatMessageDate(data.createdAt);
+        const dateText = formatMessageDate(data.createdAt);
 
         if (dateText && dateText !== lastDate) {
           box.appendChild(makeDateSeparator(dateText));
@@ -751,76 +690,46 @@ async function openChat(chatId, name) {
         }
 
         const profile = profiles[data.senderId] || {};
-
-        const senderName = mine
-          ? "You"
-          : (profile.name || name || "User");
+        const senderName = mine ? "You" : (profile.name || name || "User");
 
         const row = document.createElement("div");
-
         row.style.cssText =
-          "display:flex;align-items:flex-end;" +
-          "gap:8px;margin:10px 4px;";
+          "display:flex;align-items:flex-end;gap:8px;margin:10px 4px;";
+        row.style.flexDirection = mine ? "row-reverse" : "row";
 
-        row.style.flexDirection =
-          mine ? "row-reverse" : "row";
-
-        const avatar = makeAvatar(
-          senderName,
-          profile.photoURL || "",
-          36
-        );
+        const avatar = makeAvatar(senderName, profile.photoURL || "", 36);
 
         const bubble = document.createElement("div");
-
         bubble.style.cssText =
-          "padding:10px 14px;border-radius:14px;" +
-          "color:white;overflow-wrap:anywhere;" +
-          "max-width:75%;white-space:pre-wrap;";
-
-        bubble.style.background =
-          mine ? "#075eaa" : "#555";
+          "padding:10px 14px;border-radius:14px;color:white;" +
+          "overflow-wrap:anywhere;max-width:75%;white-space:pre-wrap;";
+        bubble.style.background = mine ? "#075bea" : "#555";
 
         const label = document.createElement("div");
-
         label.style.cssText =
-          "font-size:12px;opacity:0.85;" +
-          "margin-bottom:4px;font-weight:bold;";
-
+          "font-size:12px;opacity:.85;margin-bottom:4px;font-weight:bold;";
         label.textContent = senderName;
 
         const content = document.createElement("div");
         content.textContent = data.text || "";
 
         const time = document.createElement("div");
-
         time.style.cssText =
-          "font-size:11px;opacity:0.75;" +
-          "text-align:right;margin-top:4px;";
-
-        time.textContent =
-          formatMessageTime(data.createdAt);
+          "font-size:11px;opacity:.75;text-align:right;margin-top:4px;";
+        time.textContent = formatMessageTime(data.createdAt);
 
         bubble.append(label, content, time);
 
         if (mine) {
           const status = document.createElement("div");
-
-          const seen = (data.seenBy || [])
-            .some(id => id !== uid);
+          const seen = (data.seenBy || []).some(id => id !== uid);
 
           status.style.cssText =
-            "font-size:11px;text-align:right;" +
-            "margin-top:3px;";
-
-          status.style.color =
-            seen ? "#a5f3fc" : "#ffffff";
-
+            "font-size:11px;text-align:right;margin-top:3px;";
+          status.style.color = seen ? "#a5f3fc" : "#fff";
           status.textContent = seen
             ? "✓✓ Seen"
-            : doc.metadata.hasPendingWrites
-              ? "Sending..."
-              : "✓ Sent";
+            : doc.metadata.hasPendingWrites ? "Sending..." : "✓ Sent";
 
           bubble.appendChild(status);
         }
@@ -830,16 +739,14 @@ async function openChat(chatId, name) {
       });
 
       if (snapshot.empty) {
-        box.textContent =
-          "Abhi koi message nahi hai.";
+        box.textContent = "Abhi koi message nahi hai.";
       }
 
       box.scrollTop = box.scrollHeight;
 
     }, error => {
       if (activeChatId === chatId) {
-        el("messages").textContent =
-          "Error: " + error.message;
+        el("messages").textContent = "Error: " + error.message;
       }
     });
 }
@@ -850,11 +757,28 @@ async function sendMessage() {
   if (!currentUser || !activeChatId) return;
 
   const input = el("messageInput");
-  const text = input.value.trim();
+  const message = input.value.trim();
   const chatId = activeChatId;
   const uid = currentUser.uid;
 
-  if (!text) return;
+  if (!message) return;
 
-  if (text.length > 1000) {
+  if (message.length > 1000) {
+    alert("Message 1000 characters se chhota hona chahiye.");
+    return;
+  }
+
+  input.value = "";
+
+  try {
+    await db.collection("chats").doc(chatId)
+      .collection("messages").add({
+        text: message,
+        senderId: uid,
+        seenBy: [],
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+  } catch (error) {
+    input.value = message;
     alert
