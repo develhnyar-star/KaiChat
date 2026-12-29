@@ -462,7 +462,7 @@ async function startChat(otherUid, otherName) {
   }
 }
 
-// ===== OPEN CHAT =====
+// ===== OPEN CHAT + SENT / SEEN =====
 
 async function openChat(chatId, name) {
   if (!currentUser) return;
@@ -488,7 +488,8 @@ async function openChat(chatId, name) {
     const chatDoc = await db.collection("chats")
       .doc(chatId).get();
 
-    const participants = chatDoc.data()?.participants || [];
+    const participants =
+      chatDoc.data()?.participants || [];
 
     await Promise.all(participants.map(async id => {
       try {
@@ -517,9 +518,13 @@ async function openChat(chatId, name) {
     .doc(chatId)
     .collection("messages")
     .orderBy("createdAt", "asc")
-    .onSnapshot(snapshot => {
+    .onSnapshot({ includeMetadataChanges: true }, snapshot => {
 
-      if (activeChatId !== chatId) return;
+      if (
+        activeChatId !== chatId ||
+        currentUser?.uid !== uid ||
+        version !== chatVersion
+      ) return;
 
       const box = el("messages");
       box.innerHTML = "";
@@ -530,7 +535,23 @@ async function openChat(chatId, name) {
         const data = doc.data();
         const mine = data.senderId === uid;
 
-        const dateText = formatMessageDate(data.createdAt);
+        // Mark incoming message as seen
+        if (
+          !mine &&
+          !document.hidden &&
+          !doc.metadata.hasPendingWrites &&
+          !(data.seenBy || []).includes(uid)
+        ) {
+          doc.ref.update({
+            seenBy:
+              firebase.firestore.FieldValue.arrayUnion(uid)
+          }).catch(error => {
+            console.log("Seen Error:", error.message);
+          });
+        }
+
+        const dateText =
+          formatMessageDate(data.createdAt);
 
         if (dateText && dateText !== lastDate) {
           box.appendChild(makeDateSeparator(dateText));
@@ -585,15 +606,41 @@ async function openChat(chatId, name) {
           "font-size:11px;opacity:0.75;" +
           "text-align:right;margin-top:4px;";
 
-        time.textContent = formatMessageTime(data.createdAt);
+        time.textContent =
+          formatMessageTime(data.createdAt);
 
         bubble.append(label, content, time);
+
+        // Sent / Seen status
+        if (mine) {
+          const status = document.createElement("div");
+
+          const seen = (data.seenBy || [])
+            .some(id => id !== uid);
+
+          status.style.cssText =
+            "font-size:11px;text-align:right;" +
+            "margin-top:3px;";
+
+          status.style.color =
+            seen ? "#a5f3fc" : "#ffffff";
+
+          status.textContent = seen
+            ? "✓✓ Seen"
+            : doc.metadata.hasPendingWrites
+              ? "Sending..."
+              : "✓ Sent";
+
+          bubble.appendChild(status);
+        }
+
         row.append(avatar, bubble);
         box.appendChild(row);
       });
 
       if (snapshot.empty) {
-        box.textContent = "Abhi koi message nahi hai.";
+        box.textContent =
+          "Abhi koi message nahi hai.";
       }
 
       box.scrollTop = box.scrollHeight;
@@ -614,6 +661,7 @@ async function sendMessage() {
   const input = el("messageInput");
   const text = input.value.trim();
   const chatId = activeChatId;
+  const uid = currentUser.uid;
 
   if (!text) return;
 
@@ -629,8 +677,9 @@ async function sendMessage() {
       .doc(chatId)
       .collection("messages")
       .add({
-        senderId: currentUser.uid,
+        senderId: uid,
         text: text,
+        seenBy: [],
         createdAt:
           firebase.firestore.FieldValue.serverTimestamp()
       });
