@@ -28,6 +28,20 @@ function el(id) {
   return document.getElementById(id);
 }
 
+// ===== MESSAGE TIME =====
+
+function formatMessageTime(timestamp) {
+  if (!timestamp || typeof timestamp.toDate !== "function") {
+    return "Sending...";
+  }
+
+  return timestamp.toDate().toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true
+  });
+}
+
 // ===== NAVIGATION =====
 
 function go(page) {
@@ -195,7 +209,6 @@ async function showProfile() {
     box.innerHTML = "";
 
     const photo = document.createElement("img");
-
     photo.id = "profilePhotoPreview";
 
     photo.style.cssText =
@@ -220,7 +233,6 @@ async function showProfile() {
     bio.value = data.bio || "";
 
     const file = document.createElement("input");
-
     file.id = "profilePhotoFile";
     file.type = "file";
     file.accept = "image/png,image/jpeg,image/webp";
@@ -243,7 +255,6 @@ async function showProfile() {
     };
 
     const button = document.createElement("button");
-
     button.id = "saveProfileBtn";
     button.textContent = "Save Profile";
     button.onclick = saveProfile;
@@ -288,7 +299,6 @@ async function saveProfile() {
       status.textContent = "Uploading photo...";
 
       const form = new FormData();
-
       form.append("file", file);
       form.append("upload_preset", UPLOAD_PRESET);
 
@@ -365,7 +375,6 @@ async function loadUsers() {
       label.textContent = name + " — Chat";
 
       button.append(avatar, label);
-
       button.onclick = () => startChat(doc.id, name);
 
       box.appendChild(button);
@@ -403,7 +412,7 @@ async function startChat(otherUid, otherName) {
   }
 }
 
-// ===== OPEN CHAT WITH PROFILE PICTURES =====
+// ===== OPEN CHAT =====
 
 async function openChat(chatId, name) {
   if (!currentUser) return;
@@ -511,7 +520,15 @@ async function openChat(chatId, name) {
         const content = document.createElement("div");
         content.textContent = data.text || "";
 
-        bubble.append(label, content);
+        const time = document.createElement("div");
+
+        time.style.cssText =
+          "font-size:11px;opacity:0.75;" +
+          "text-align:right;margin-top:4px;";
+
+        time.textContent = formatMessageTime(data.createdAt);
+
+        bubble.append(label, content, time);
         row.append(avatar, bubble);
         box.appendChild(row);
       });
@@ -560,7 +577,6 @@ async function sendMessage() {
       });
 
   } catch (error) {
-
     if (activeChatId === chatId && !input.value) {
       input.value = text;
     }
@@ -591,7 +607,6 @@ function listenChats() {
       renderChats();
 
     }, error => {
-
       el("chatList").textContent =
         "Error: " + error.message;
 
@@ -621,7 +636,6 @@ async function renderChats() {
   }
 
   for (const chat of chatsCache) {
-
     const otherUid =
       chat.participants.find(id => id !== uid);
 
@@ -650,7 +664,6 @@ async function renderChats() {
     ) return;
 
     [list, recent].forEach(box => {
-
       const button = document.createElement("button");
 
       button.style.cssText =
@@ -663,7 +676,6 @@ async function renderChats() {
       label.textContent = name;
 
       button.append(avatar, label);
-
       button.onclick = () => openChat(chat.id, name);
 
       box.appendChild(button);
@@ -674,7 +686,6 @@ async function renderChats() {
 // ===== AUTH STATE =====
 
 auth.onAuthStateChanged(user => {
-
   if (stopMessages) stopMessages();
   if (stopChats) stopChats();
 
@@ -709,6 +720,7 @@ window.go = go;
 window.showProfile = showProfile;
 window.saveProfile = saveProfile;
 window.sendMessage = sendMessage;
+window.openChat = openChat;
 
 window.uploadReel = function() {
   el("reelStatus").textContent =
