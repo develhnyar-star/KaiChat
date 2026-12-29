@@ -21,6 +21,7 @@ let activeChatId = null;
 let stopMessages = null;
 let stopChats = null;
 let chatsCache = [];
+let renderVersion = 0;
 
 function el(id) {
   return document.getElementById(id);
@@ -44,6 +45,32 @@ function go(page) {
   if (page === "users") loadUsers();
   if (page === "profile") showProfile();
   if (page === "chats" || page === "home") renderChats();
+}
+
+// ===== PROFILE AVATAR =====
+
+function makeAvatar(name, photoURL) {
+  const avatar = document.createElement("div");
+
+  avatar.style.cssText =
+    "width:48px;height:48px;border-radius:50%;" +
+    "overflow:hidden;flex-shrink:0;background:#075eaa;" +
+    "color:white;display:flex;align-items:center;" +
+    "justify-content:center;font-size:22px;";
+
+  avatar.textContent = (name || "U").charAt(0).toUpperCase();
+
+  if (photoURL) {
+    const photo = document.createElement("img");
+    photo.alt = name + " profile picture";
+    photo.style.cssText =
+      "width:48px;height:48px;object-fit:cover;";
+
+    photo.onload = () => avatar.replaceChildren(photo);
+    photo.src = photoURL;
+  }
+
+  return avatar;
 }
 
 // ===== LOGIN =====
@@ -147,7 +174,6 @@ async function showProfile() {
 
   try {
     const doc = await db.collection("users").doc(uid).get();
-
     if (currentUser?.uid !== uid) return;
 
     const data = doc.exists ? doc.data() : {};
@@ -284,7 +310,6 @@ async function loadUsers() {
 
   try {
     const snapshot = await db.collection("users").get();
-
     if (currentUser?.uid !== uid) return;
 
     box.innerHTML = "";
@@ -302,28 +327,7 @@ async function loadUsers() {
         "display:flex;align-items:center;gap:12px;" +
         "width:100%;margin-bottom:10px;padding:10px;";
 
-      const avatar = document.createElement("div");
-      avatar.style.cssText =
-        "width:48px;height:48px;border-radius:50%;" +
-        "overflow:hidden;display:flex;align-items:center;" +
-        "justify-content:center;flex-shrink:0;" +
-        "background:#075eaa;color:white;font-size:22px;";
-
-      avatar.textContent = name.charAt(0).toUpperCase();
-
-      if (data.photoURL) {
-        const photo = document.createElement("img");
-        photo.alt = name + " profile picture";
-        photo.style.cssText =
-          "width:48px;height:48px;object-fit:cover;";
-
-        photo.onload = function() {
-          avatar.innerHTML = "";
-          avatar.appendChild(photo);
-        };
-
-        photo.src = data.photoURL;
-      }
+      const avatar = makeAvatar(name, data.photoURL);
 
       const label = document.createElement("span");
       label.textContent = name + " — Chat";
@@ -415,7 +419,9 @@ function openChat(chatId, name) {
 
       box.scrollTop = box.scrollHeight;
     }, error => {
-      el("messages").textContent = "Error: " + error.message;
+      if (activeChatId === chatId) {
+        el("messages").textContent = "Error: " + error.message;
+      }
     });
 }
 
@@ -454,7 +460,7 @@ async function sendMessage() {
   }
 }
 
-// ===== MY CHATS =====
+// ===== LISTEN TO CHATS =====
 
 function listenChats() {
   if (stopChats) stopChats();
@@ -479,7 +485,7 @@ function listenChats() {
     });
 }
 
-let renderVersion = 0;
+// ===== MY CHATS + RECENT CHATS WITH PROFILE PIC =====
 
 async function renderChats() {
   if (!currentUser) return;
@@ -503,10 +509,16 @@ async function renderChats() {
     if (!otherUid) continue;
 
     let name = "User";
+    let photoURL = "";
 
     try {
       const doc = await db.collection("users").doc(otherUid).get();
-      if (doc.exists) name = doc.data().name || "User";
+
+      if (doc.exists) {
+        const data = doc.data();
+        name = data.name || "User";
+        photoURL = data.photoURL || "";
+      }
     } catch (error) {
       console.log(error.message);
     }
@@ -517,11 +529,18 @@ async function renderChats() {
 
     [list, recent].forEach(box => {
       const button = document.createElement("button");
-      button.textContent = "💬 " + name;
       button.style.cssText =
-        "display:block;width:100%;margin-bottom:10px;";
+        "display:flex;align-items:center;gap:12px;" +
+        "width:100%;margin-bottom:10px;padding:10px;";
 
+      const avatar = makeAvatar(name, photoURL);
+
+      const label = document.createElement("span");
+      label.textContent = name;
+
+      button.append(avatar, label);
       button.onclick = () => openChat(chat.id, name);
+
       box.appendChild(button);
     });
   }
