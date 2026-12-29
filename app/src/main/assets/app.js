@@ -18,34 +18,33 @@ const auth = firebase.auth();
 const db = firebase.firestore();
 
 let currentUser = null;
+let activeChatId = null;
+let stopMessages = null;
+let stopChats = null;
+let chatsCache = [];
 
 function el(id) {
   return document.getElementById(id);
 }
 
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[c]);
-}
-
-// ===== PAGE NAVIGATION =====
-
 function go(page) {
+  if (stopMessages && page !== "chat") {
+    stopMessages();
+    stopMessages = null;
+  }
+
   document.querySelectorAll(".page").forEach(p => {
     p.classList.remove("active");
   });
 
-  const target = el(page);
-  if (target) target.classList.add("active");
-
-  if (page === "profile") {
-    showProfile();
+  if (el(page)) {
+    el(page).classList.add("active");
   }
+
+  if (page === "users") loadUsers();
+  if (page === "profile") showProfile();
+  if (page === "chats") renderChats();
+  if (page === "home") renderChats();
 }
 
 // ===== LOGIN =====
@@ -90,20 +89,31 @@ async function createAccount() {
   try {
     const result =
       await auth.createUserWithEmailAndPassword(
-        email,
-        password
+        email, password
       );
 
     await result.user.updateProfile({
       displayName: name
     });
 
+    await db.collection("users")
+      .doc(result.user.uid)
+      .set({
+        name: name,
+        bio: "",
+        photoURL: "",
+        updatedAt:
+          firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+
+    go("home");
+
   } catch (error) {
     alert("Error: " + error.message);
   }
 }
 
-// ===== FORGOT PASSWORD =====
+// ===== RESET PASSWORD =====
 
 async function resetPassword() {
   const email = el("loginEmail").value.trim();
@@ -146,56 +156,57 @@ async function showProfile() {
       .doc(currentUser.uid).get();
 
     const data = doc.exists ? doc.data() : {};
-    const name = data.name || currentUser.displayName || "";
-    const bio = data.bio || "";
-    const photo = data.photoURL || KAI_CHAT_LOGO;
 
-    box.innerHTML = `
-      <div style="text-align:center;padding:15px;">
+    box.innerHTML = "";
 
-        ${photo ? `
-          <img id="profilePhotoPreview"
-            src="${escapeHTML(photo)}"
-            style="width:110px;height:110px;border-radius:50%;object-fit:cover;">
-        ` : `
-          <img id="profilePhotoPreview"
-            style="display:none;width:110px;height:110px;border-radius:50%;object-fit:cover;">
-        `}
+    const name = document.createElement("input");
+    name.id = "editProfileName";
+    name.placeholder = "Your name";
+    name.value = data.name || currentUser.displayName || "";
 
-        <input id="editProfileName" type="text"
-          placeholder="Your name"
-          value="${escapeHTML(name)}">
+    const bio = document.createElement("textarea");
+    bio.id = "editProfileBio";
+    bio.placeholder = "Your bio";
+    bio.value = data.bio || "";
 
-        <textarea id="editProfileBio"
-          placeholder="Your bio">${escapeHTML(bio)}</textarea>
+    const photo = document.createElement("img");
+    photo.id = "profilePhotoPreview";
+    photo.style.cssText =
+      "width:110px;height:110px;border-radius:50%;object-fit:cover;";
 
-        <input id="profilePhotoFile" type="file"
-          accept="image/png,image/jpeg,image/webp">
+    if (data.photoURL) {
+      photo.src = data.photoURL;
+    } else {
+      photo.style.display = "none";
+    }
 
-        <button id="saveProfileBtn" onclick="saveProfile()">
-          Save Profile
-        </button>
+    const file = document.createElement("input");
+    file.id = "profilePhotoFile";
+    file.type = "file";
+    file.accept = "image/png,image/jpeg,image/webp";
 
-        <p id="profileStatus"></p>
-      </div>
-    `;
-
-    el("profilePhotoFile").onchange = function() {
-      const file = this.files[0];
-      if (!file) return;
+    file.onchange = function() {
+      if (!file.files[0]) return;
 
       const reader = new FileReader();
 
-      reader.onload = event => {
-        el("profilePhotoPreview").src = event.target.result;
-        el("profilePhotoPreview").style.display = "inline-block";
-
-        el("profileStatus").textContent =
-          "Photo selected. Save Profile dabao.";
+      reader.onload = function(e) {
+        photo.src = e.target.result;
+        photo.style.display = "inline-block";
       };
 
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(file.files[0]);
     };
+
+    const button = document.createElement("button");
+    button.id = "saveProfileBtn";
+    button.textContent = "Save Profile";
+    button.onclick = saveProfile;
+
+    const status = document.createElement("p");
+    status.id = "profileStatus";
+
+    box.append(photo, name, bio, file, button, status);
 
   } catch (error) {
     box.textContent = "Error: " + error.message;
@@ -210,8 +221,8 @@ async function saveProfile() {
   const uid = currentUser.uid;
   const name = el("editProfileName").value.trim();
   const bio = el("editProfileBio").value.trim();
-  const status = el("profileStatus");
   const file = el("profilePhotoFile").files[0];
+  const status = el("profileStatus");
   const button = el("saveProfileBtn");
 
   if (!name) {
@@ -233,10 +244,7 @@ async function saveProfile() {
 
       const response = await fetch(
         `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
-        {
-          method: "POST",
-          body: form
-        }
+        { method: "POST", body: form }
       );
 
       const result = await response.json();
@@ -252,14 +260,15 @@ async function saveProfile() {
 
     await db.collection("users").doc(uid).set({
       ...profile,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      updatedAt:
+        firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 
     await currentUser.updateProfile({
       displayName: name
     });
 
-    status.textContent = "Profile saved successfully.";
+    status.textContent = "Profile saved.";
 
   } catch (error) {
     status.textContent = "Error: " + error.message;
@@ -268,16 +277,273 @@ async function saveProfile() {
   }
 }
 
+// ===== FIND PEOPLE =====
+
+async function loadUsers() {
+  const box = el("usersList");
+
+  if (!box || !currentUser) return;
+
+  box.textContent = "Loading users...";
+
+  try {
+    const snapshot = await db.collection("users").get();
+
+    box.innerHTML = "";
+
+    let count = 0;
+
+    snapshot.forEach(doc => {
+      if (doc.id === currentUser.uid) return;
+
+      const data = doc.data();
+      count++;
+
+      const button = document.createElement("button");
+
+      button.textContent =
+        "👤 " + (data.name || "User") + " — Chat";
+
+      button.style.display = "block";
+      button.style.width = "100%";
+      button.style.marginBottom = "10px";
+
+      button.onclick = () =>
+        startChat(doc.id, data.name || "User");
+
+      box.appendChild(button);
+    });
+
+    if (!count) {
+      box.textContent = "Abhi koi doosra user nahi hai.";
+    }
+
+  } catch (error) {
+    box.textContent = "Error: " + error.message;
+  }
+}
+
+// ===== START CHAT =====
+
+async function startChat(otherUid, otherName) {
+  if (!currentUser || otherUid === currentUser.uid) return;
+
+  try {
+    const participants =
+      [currentUser.uid, otherUid].sort();
+
+    const chatId = participants.join("_");
+
+    await db.collection("chats").doc(chatId).set({
+      participants: participants
+    }, { merge: true });
+
+    openChat(chatId, otherName);
+
+  } catch (error) {
+    alert("Chat Error: " + error.message);
+  }
+}
+
+// ===== OPEN CHAT =====
+
+function openChat(chatId, name) {
+  if (!currentUser) return;
+
+  if (stopMessages) {
+    stopMessages();
+    stopMessages = null;
+  }
+
+  activeChatId = chatId;
+
+  el("chatName").textContent = name;
+  el("chatPresence").textContent = "";
+  el("messageInput").value = "";
+  el("messages").textContent = "Loading messages...";
+
+  go("chat");
+
+  stopMessages = db.collection("chats")
+    .doc(chatId)
+    .collection("messages")
+    .orderBy("createdAt", "asc")
+    .onSnapshot(snapshot => {
+      const box = el("messages");
+      box.innerHTML = "";
+
+      snapshot.forEach(doc => {
+        const data = doc.data();
+
+        const message = document.createElement("div");
+
+        const mine = data.senderId === currentUser?.uid;
+
+        message.textContent =
+          (mine ? "You: " : name + ": ") + data.text;
+
+        message.style.padding = "10px";
+        message.style.margin = "6px 0";
+        message.style.borderRadius = "10px";
+        message.style.background =
+          mine ? "#075eaa" : "#555";
+        message.style.color = "#fff";
+        message.style.textAlign = mine ? "right" : "left";
+        message.style.overflowWrap = "anywhere";
+
+        box.appendChild(message);
+      });
+
+      if (snapshot.empty) {
+        box.textContent = "Abhi koi message nahi hai.";
+      }
+
+      box.scrollTop = box.scrollHeight;
+
+    }, error => {
+      el("messages").textContent =
+        "Error: " + error.message;
+    });
+}
+
+// ===== SEND MESSAGE =====
+
+async function sendMessage() {
+  if (!currentUser || !activeChatId) return;
+
+  const input = el("messageInput");
+  const text = input.value.trim();
+
+  if (!text) return;
+
+  if (text.length > 1000) {
+    alert("Message 1000 characters se chhota rakho.");
+    return;
+  }
+
+  const chatId = activeChatId;
+
+  input.value = "";
+
+  try {
+    await db.collection("chats")
+      .doc(chatId)
+      .collection("messages")
+      .add({
+        senderId: currentUser.uid,
+        text: text,
+        createdAt:
+          firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+  } catch (error) {
+    if (!input.value) input.value = text;
+    alert("Send Error: " + error.message);
+  }
+}
+
+// ===== MY CHATS =====
+
+function listenChats() {
+  if (stopChats) stopChats();
+
+  if (!currentUser) return;
+
+  stopChats = db.collection("chats")
+    .where("participants", "array-contains", currentUser.uid)
+    .onSnapshot(snapshot => {
+      chatsCache = [];
+
+      snapshot.forEach(doc => {
+        chatsCache.push({
+          id: doc.id,
+          participants: doc.data().participants
+        });
+      });
+
+      renderChats();
+
+    }, error => {
+      el("chatList").textContent =
+        "Error: " + error.message;
+    });
+}
+
+async function renderChats() {
+  if (!currentUser) return;
+
+  const uid = currentUser.uid;
+  const list = el("chatList");
+  const recent = el("recentChats");
+
+  if (!list || !recent) return;
+
+  list.innerHTML = "";
+  recent.innerHTML = "";
+
+  if (!chatsCache.length) {
+    list.textContent = "Abhi koi chat nahi hai.";
+    recent.textContent = "Abhi koi chat nahi hai.";
+    return;
+  }
+
+  for (const chat of chatsCache) {
+    const otherUid =
+      chat.participants.find(id => id !== uid);
+
+    if (!otherUid) continue;
+
+    let name = "User";
+
+    try {
+      const doc = await db.collection("users")
+        .doc(otherUid).get();
+
+      if (doc.exists) {
+        name = doc.data().name || "User";
+      }
+    } catch (error) {
+      console.log(error.message);
+    }
+
+    if (currentUser?.uid !== uid) return;
+
+    [list, recent].forEach(box => {
+      const button = document.createElement("button");
+
+      button.textContent = "💬 " + name;
+      button.style.display = "block";
+      button.style.width = "100%";
+      button.style.marginBottom = "10px";
+
+      button.onclick = () => openChat(chat.id, name);
+
+      box.appendChild(button);
+    });
+  }
+}
+
 // ===== AUTH STATE =====
 
 auth.onAuthStateChanged(user => {
+  if (stopMessages) stopMessages();
+  if (stopChats) stopChats();
+
+  stopMessages = null;
+  stopChats = null;
+  activeChatId = null;
+  chatsCache = [];
+
   currentUser = user;
 
-  el("appHeader").style.display = user ? "block" : "none";
+  el("appHeader").style.display =
+    user ? "block" : "none";
 
   el("bottomNav").classList.toggle("hidden", !user);
 
   go(user ? "home" : "login");
+
+  if (user) listenChats();
 });
 
 // ===== GLOBAL FUNCTIONS =====
@@ -289,3 +555,10 @@ window.logout = logout;
 window.go = go;
 window.showProfile = showProfile;
 window.saveProfile = saveProfile;
+window.sendMessage = sendMessage;
+
+// Reels upload is not implemented in this version.
+window.uploadReel = function() {
+  el("reelStatus").textContent =
+    "Reels upload abhi available nahi hai.";
+};
