@@ -1,3 +1,4 @@
+
 // ===== KAICHAT APP.JS =====
 
 const firebaseConfig = {
@@ -395,43 +396,235 @@ async function loadUsers() {
   if (!box || !currentUser) return;
 
   const uid = currentUser.uid;
-  box.textContent = "Loading users...";
+  box.innerHTML = "";
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Find People";
+
+  const followersBtn = document.createElement("button");
+  followersBtn.textContent = "My Followers";
+  followersBtn.style.margin = "5px";
+  followersBtn.onclick = () => showFollowList("followers");
+
+  const followingBtn = document.createElement("button");
+  followingBtn.textContent = "My Following";
+  followingBtn.style.margin = "5px";
+  followingBtn.onclick = () => showFollowList("following");
+
+  const peopleBox = document.createElement("div");
+
+  box.append(
+    heading,
+    followersBtn,
+    followingBtn,
+    peopleBox
+  );
+
+  peopleBox.textContent = "Loading users...";
 
   try {
     const snapshot = await db.collection("users").get();
 
     if (currentUser?.uid !== uid) return;
 
-    box.innerHTML = "";
+    peopleBox.innerHTML = "";
     let count = 0;
 
-    snapshot.forEach(doc => {
-      if (doc.id === uid) return;
+    for (const doc of snapshot.docs) {
+      if (doc.id === uid) continue;
 
       const data = doc.data();
+      const otherUid = doc.id;
       const name = data.name || "User";
 
       count++;
 
-      const button = document.createElement("button");
+      const row = document.createElement("div");
 
-      button.style.cssText =
-        "display:flex;align-items:center;gap:12px;" +
-        "width:100%;margin-bottom:10px;padding:10px;";
+      row.style.cssText =
+        "display:flex;align-items:center;gap:8px;" +
+        "width:100%;margin-bottom:10px;padding:10px;" +
+        "border:1px solid #ddd;border-radius:10px;";
 
       const avatar = makeAvatar(name, data.photoURL);
 
       const label = document.createElement("span");
-      label.textContent = name + " — Chat";
+      label.textContent = name;
+      label.style.flex = "1";
 
-      button.append(avatar, label);
-      button.onclick = () => startChat(doc.id, name);
+      const followBtn = document.createElement("button");
+      followBtn.textContent = "Loading...";
+      followBtn.disabled = true;
 
-      box.appendChild(button);
-    });
+      const chatBtn = document.createElement("button");
+      chatBtn.textContent = "Chat";
+      chatBtn.onclick = () => startChat(otherUid, name);
+
+      row.append(avatar, label, followBtn, chatBtn);
+      peopleBox.appendChild(row);
+
+      try {
+        const followingDoc = await db.collection("users")
+          .doc(uid)
+          .collection("following")
+          .doc(otherUid)
+          .get();
+
+        if (currentUser?.uid !== uid) return;
+
+        followBtn.disabled = false;
+
+        followBtn.textContent =
+          followingDoc.exists ? "Following" : "Follow";
+
+        followBtn.onclick = () =>
+          toggleFollow(otherUid, followBtn);
+
+      } catch (error) {
+        followBtn.textContent = "Error";
+        console.log(error.message);
+      }
+    }
 
     if (!count) {
-      box.textContent = "Abhi koi doosra user nahi hai.";
+      peopleBox.textContent = "Abhi koi doosra user nahi hai.";
+    }
+
+  } catch (error) {
+    peopleBox.textContent = "Error: " + error.message;
+  }
+}
+
+// ===== FOLLOW / UNFOLLOW =====
+
+async function toggleFollow(otherUid, button) {
+  if (!currentUser || otherUid === currentUser.uid) return;
+
+  const uid = currentUser.uid;
+
+  button.disabled = true;
+
+  const followingRef = db.collection("users")
+    .doc(uid)
+    .collection("following")
+    .doc(otherUid);
+
+  const followerRef = db.collection("users")
+    .doc(otherUid)
+    .collection("followers")
+    .doc(uid);
+
+  try {
+    const existing = await followingRef.get();
+
+    const batch = db.batch();
+
+    if (existing.exists) {
+      batch.delete(followingRef);
+      batch.delete(followerRef);
+
+      await batch.commit();
+      button.textContent = "Follow";
+
+    } else {
+      batch.set(followingRef, {
+        uid: otherUid,
+        createdAt:
+          firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      batch.set(followerRef, {
+        uid: uid,
+        createdAt:
+          firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      await batch.commit();
+      button.textContent = "Following";
+    }
+
+  } catch (error) {
+    alert("Follow Error: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// ===== FOLLOWERS / FOLLOWING LIST =====
+
+async function showFollowList(type) {
+  if (!currentUser) return;
+
+  const box = el("usersList");
+  if (!box) return;
+
+  const uid = currentUser.uid;
+
+  box.textContent = "Loading " + type + "...";
+
+  try {
+    const snapshot = await db.collection("users")
+      .doc(uid)
+      .collection(type)
+      .get();
+
+    if (currentUser?.uid !== uid) return;
+
+    box.innerHTML = "";
+
+    const back = document.createElement("button");
+    back.textContent = "← Back to People";
+    back.onclick = loadUsers;
+
+    const heading = document.createElement("h3");
+    heading.textContent =
+      type === "followers" ? "My Followers" : "My Following";
+
+    box.append(back, heading);
+
+    if (snapshot.empty) {
+      const empty = document.createElement("p");
+      empty.textContent =
+        type === "followers"
+          ? "Abhi koi follower nahi hai."
+          : "Abhi aap kisi ko follow nahi kar rahe.";
+      box.appendChild(empty);
+      return;
+    }
+
+    for (const item of snapshot.docs) {
+      const personUid = item.id;
+
+      const userDoc = await db.collection("users")
+        .doc(personUid)
+        .get();
+
+      if (currentUser?.uid !== uid) return;
+
+      if (!userDoc.exists) continue;
+
+      const data = userDoc.data();
+      const name = data.name || "User";
+
+      const row = document.createElement("div");
+
+      row.style.cssText =
+        "display:flex;align-items:center;gap:10px;" +
+        "padding:10px;margin:8px 0;" +
+        "border:1px solid #ddd;border-radius:10px;";
+
+      const avatar = makeAvatar(name, data.photoURL);
+
+      const label = document.createElement("span");
+      label.textContent = name;
+      label.style.flex = "1";
+
+      const chatBtn = document.createElement("button");
+      chatBtn.textContent = "Chat";
+      chatBtn.onclick = () => startChat(personUid, name);
+
+      row.append(avatar, label, chatBtn);
+      box.appendChild(row);
     }
 
   } catch (error) {
@@ -535,7 +728,6 @@ async function openChat(chatId, name) {
         const data = doc.data();
         const mine = data.senderId === uid;
 
-        // Mark incoming message as seen
         if (
           !mine &&
           !document.hidden &&
@@ -611,7 +803,6 @@ async function openChat(chatId, name) {
 
         bubble.append(label, content, time);
 
-        // Sent / Seen status
         if (mine) {
           const status = document.createElement("div");
 
@@ -666,171 +857,4 @@ async function sendMessage() {
   if (!text) return;
 
   if (text.length > 1000) {
-    alert("Message maximum 1000 characters ka ho.");
-    return;
-  }
-
-  input.value = "";
-
-  try {
-    await db.collection("chats")
-      .doc(chatId)
-      .collection("messages")
-      .add({
-        senderId: uid,
-        text: text,
-        seenBy: [],
-        createdAt:
-          firebase.firestore.FieldValue.serverTimestamp()
-      });
-
-  } catch (error) {
-    if (activeChatId === chatId && !input.value) {
-      input.value = text;
-    }
-
-    alert("Send Error: " + error.message);
-  }
-}
-
-// ===== LISTEN TO CHATS =====
-
-function listenChats() {
-  if (stopChats) stopChats();
-  if (!currentUser) return;
-
-  stopChats = db.collection("chats")
-    .where("participants", "array-contains", currentUser.uid)
-    .onSnapshot(snapshot => {
-
-      chatsCache = [];
-
-      snapshot.forEach(doc => {
-        chatsCache.push({
-          id: doc.id,
-          participants: doc.data().participants
-        });
-      });
-
-      renderChats();
-
-    }, error => {
-      el("chatList").textContent =
-        "Error: " + error.message;
-
-      el("recentChats").textContent =
-        "Error: " + error.message;
-    });
-}
-
-// ===== MY CHATS + RECENT CHATS =====
-
-async function renderChats() {
-  if (!currentUser) return;
-
-  const uid = currentUser.uid;
-  const version = ++renderVersion;
-
-  const list = el("chatList");
-  const recent = el("recentChats");
-
-  list.innerHTML = "";
-  recent.innerHTML = "";
-
-  if (!chatsCache.length) {
-    list.textContent = "Abhi koi chat nahi hai.";
-    recent.textContent = "Abhi koi chat nahi hai.";
-    return;
-  }
-
-  for (const chat of chatsCache) {
-    const otherUid =
-      chat.participants.find(id => id !== uid);
-
-    if (!otherUid) continue;
-
-    let name = "User";
-    let photoURL = "";
-
-    try {
-      const doc = await db.collection("users")
-        .doc(otherUid).get();
-
-      if (doc.exists) {
-        const data = doc.data();
-        name = data.name || "User";
-        photoURL = data.photoURL || "";
-      }
-
-    } catch (error) {
-      console.log(error.message);
-    }
-
-    if (
-      currentUser?.uid !== uid ||
-      version !== renderVersion
-    ) return;
-
-    [list, recent].forEach(box => {
-      const button = document.createElement("button");
-
-      button.style.cssText =
-        "display:flex;align-items:center;gap:12px;" +
-        "width:100%;margin-bottom:10px;padding:10px;";
-
-      const avatar = makeAvatar(name, photoURL);
-
-      const label = document.createElement("span");
-      label.textContent = name;
-
-      button.append(avatar, label);
-      button.onclick = () => openChat(chat.id, name);
-
-      box.appendChild(button);
-    });
-  }
-}
-
-// ===== AUTH STATE =====
-
-auth.onAuthStateChanged(user => {
-  if (stopMessages) stopMessages();
-  if (stopChats) stopChats();
-
-  stopMessages = null;
-  stopChats = null;
-
-  activeChatId = null;
-  chatsCache = [];
-
-  renderVersion++;
-  chatVersion++;
-
-  currentUser = user;
-
-  el("appHeader").style.display =
-    user ? "block" : "none";
-
-  el("bottomNav").classList.toggle("hidden", !user);
-
-  go(user ? "home" : "login");
-
-  if (user) listenChats();
-});
-
-// ===== GLOBAL FUNCTIONS =====
-
-window.kaiLogin = kaiLogin;
-window.createAccount = createAccount;
-window.resetPassword = resetPassword;
-window.logout = logout;
-window.go = go;
-window.showProfile = showProfile;
-window.saveProfile = saveProfile;
-window.sendMessage = sendMessage;
-window.openChat = openChat;
-
-window.uploadReel = function() {
-  el("reelStatus").textContent =
-    "Reels upload abhi available nahi hai.";
-};
+    alert
