@@ -10,7 +10,6 @@ const firebaseConfig = {
 
 const CLOUD_NAME = "ll8ijq0e";
 const UPLOAD_PRESET = "kaichat_profile_v2";
-const KAI_CHAT_LOGO = "";
 
 firebase.initializeApp(firebaseConfig);
 
@@ -27,24 +26,24 @@ function el(id) {
   return document.getElementById(id);
 }
 
+// ===== NAVIGATION =====
+
 function go(page) {
-  if (stopMessages && page !== "chat") {
-    stopMessages();
+  if (page !== "chat") {
+    if (stopMessages) stopMessages();
     stopMessages = null;
+    activeChatId = null;
   }
 
   document.querySelectorAll(".page").forEach(p => {
     p.classList.remove("active");
   });
 
-  if (el(page)) {
-    el(page).classList.add("active");
-  }
+  if (el(page)) el(page).classList.add("active");
 
   if (page === "users") loadUsers();
   if (page === "profile") showProfile();
-  if (page === "chats") renderChats();
-  if (page === "home") renderChats();
+  if (page === "chats" || page === "home") renderChats();
 }
 
 // ===== LOGIN =====
@@ -87,27 +86,22 @@ async function createAccount() {
   }
 
   try {
-    const result =
-      await auth.createUserWithEmailAndPassword(
-        email, password
-      );
+    const result = await auth.createUserWithEmailAndPassword(
+      email, password
+    );
 
     await result.user.updateProfile({
       displayName: name
     });
 
-    await db.collection("users")
-      .doc(result.user.uid)
-      .set({
-        name: name,
-        bio: "",
-        photoURL: "",
-        updatedAt:
-          firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
+    await db.collection("users").doc(result.user.uid).set({
+      name: name,
+      bio: "",
+      photoURL: "",
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
 
     go("home");
-
   } catch (error) {
     alert("Error: " + error.message);
   }
@@ -146,28 +140,18 @@ async function logout() {
 
 async function showProfile() {
   const box = el("profileContent");
-
   if (!box || !currentUser) return;
 
+  const uid = currentUser.uid;
   box.textContent = "Loading profile...";
 
   try {
-    const doc = await db.collection("users")
-      .doc(currentUser.uid).get();
+    const doc = await db.collection("users").doc(uid).get();
+
+    if (currentUser?.uid !== uid) return;
 
     const data = doc.exists ? doc.data() : {};
-
     box.innerHTML = "";
-
-    const name = document.createElement("input");
-    name.id = "editProfileName";
-    name.placeholder = "Your name";
-    name.value = data.name || currentUser.displayName || "";
-
-    const bio = document.createElement("textarea");
-    bio.id = "editProfileBio";
-    bio.placeholder = "Your bio";
-    bio.value = data.bio || "";
 
     const photo = document.createElement("img");
     photo.id = "profilePhotoPreview";
@@ -180,22 +164,35 @@ async function showProfile() {
       photo.style.display = "none";
     }
 
+    const name = document.createElement("input");
+    name.id = "editProfileName";
+    name.placeholder = "Your name";
+    name.value = data.name || currentUser.displayName || "";
+
+    const bio = document.createElement("textarea");
+    bio.id = "editProfileBio";
+    bio.placeholder = "Your bio";
+    bio.value = data.bio || "";
+
     const file = document.createElement("input");
     file.id = "profilePhotoFile";
     file.type = "file";
     file.accept = "image/png,image/jpeg,image/webp";
 
     file.onchange = function() {
-      if (!file.files[0]) return;
+      const selected = file.files[0];
+      if (!selected) return;
 
       const reader = new FileReader();
 
       reader.onload = function(e) {
         photo.src = e.target.result;
         photo.style.display = "inline-block";
+        el("profileStatus").textContent =
+          "Photo selected. Save Profile dabao.";
       };
 
-      reader.readAsDataURL(file.files[0]);
+      reader.readAsDataURL(selected);
     };
 
     const button = document.createElement("button");
@@ -207,7 +204,6 @@ async function showProfile() {
     status.id = "profileStatus";
 
     box.append(photo, name, bio, file, button, status);
-
   } catch (error) {
     box.textContent = "Error: " + error.message;
   }
@@ -218,7 +214,8 @@ async function showProfile() {
 async function saveProfile() {
   if (!currentUser) return;
 
-  const uid = currentUser.uid;
+  const user = currentUser;
+  const uid = user.uid;
   const name = el("editProfileName").value.trim();
   const bio = el("editProfileBio").value.trim();
   const file = el("profilePhotoFile").files[0];
@@ -231,6 +228,7 @@ async function saveProfile() {
   }
 
   button.disabled = true;
+  status.textContent = "Saving...";
 
   try {
     const profile = { name, bio };
@@ -258,18 +256,16 @@ async function saveProfile() {
       profile.photoURL = result.secure_url;
     }
 
+    if (currentUser?.uid !== uid) return;
+
     await db.collection("users").doc(uid).set({
       ...profile,
-      updatedAt:
-        firebase.firestore.FieldValue.serverTimestamp()
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 
-    await currentUser.updateProfile({
-      displayName: name
-    });
+    await user.updateProfile({ displayName: name });
 
-    status.textContent = "Profile saved.";
-
+    status.textContent = "Profile saved successfully.";
   } catch (error) {
     status.textContent = "Error: " + error.message;
   } finally {
@@ -277,39 +273,63 @@ async function saveProfile() {
   }
 }
 
-// ===== FIND PEOPLE =====
+// ===== FIND PEOPLE WITH PROFILE PIC =====
 
 async function loadUsers() {
   const box = el("usersList");
-
   if (!box || !currentUser) return;
 
+  const uid = currentUser.uid;
   box.textContent = "Loading users...";
 
   try {
     const snapshot = await db.collection("users").get();
 
-    box.innerHTML = "";
+    if (currentUser?.uid !== uid) return;
 
+    box.innerHTML = "";
     let count = 0;
 
     snapshot.forEach(doc => {
-      if (doc.id === currentUser.uid) return;
+      if (doc.id === uid) return;
 
       const data = doc.data();
+      const name = data.name || "User";
       count++;
 
       const button = document.createElement("button");
+      button.style.cssText =
+        "display:flex;align-items:center;gap:12px;" +
+        "width:100%;margin-bottom:10px;padding:10px;";
 
-      button.textContent =
-        "👤 " + (data.name || "User") + " — Chat";
+      const avatar = document.createElement("div");
+      avatar.style.cssText =
+        "width:48px;height:48px;border-radius:50%;" +
+        "overflow:hidden;display:flex;align-items:center;" +
+        "justify-content:center;flex-shrink:0;" +
+        "background:#075eaa;color:white;font-size:22px;";
 
-      button.style.display = "block";
-      button.style.width = "100%";
-      button.style.marginBottom = "10px";
+      avatar.textContent = name.charAt(0).toUpperCase();
 
-      button.onclick = () =>
-        startChat(doc.id, data.name || "User");
+      if (data.photoURL) {
+        const photo = document.createElement("img");
+        photo.alt = name + " profile picture";
+        photo.style.cssText =
+          "width:48px;height:48px;object-fit:cover;";
+
+        photo.onload = function() {
+          avatar.innerHTML = "";
+          avatar.appendChild(photo);
+        };
+
+        photo.src = data.photoURL;
+      }
+
+      const label = document.createElement("span");
+      label.textContent = name + " — Chat";
+
+      button.append(avatar, label);
+      button.onclick = () => startChat(doc.id, name);
 
       box.appendChild(button);
     });
@@ -317,7 +337,6 @@ async function loadUsers() {
     if (!count) {
       box.textContent = "Abhi koi doosra user nahi hai.";
     }
-
   } catch (error) {
     box.textContent = "Error: " + error.message;
   }
@@ -328,18 +347,18 @@ async function loadUsers() {
 async function startChat(otherUid, otherName) {
   if (!currentUser || otherUid === currentUser.uid) return;
 
+  const uid = currentUser.uid;
+  const participants = [uid, otherUid].sort();
+  const chatId = participants.join("_");
+
   try {
-    const participants =
-      [currentUser.uid, otherUid].sort();
-
-    const chatId = participants.join("_");
-
     await db.collection("chats").doc(chatId).set({
       participants: participants
     }, { merge: true });
 
-    openChat(chatId, otherName);
+    if (currentUser?.uid !== uid) return;
 
+    openChat(chatId, otherName);
   } catch (error) {
     alert("Chat Error: " + error.message);
   }
@@ -350,10 +369,8 @@ async function startChat(otherUid, otherName) {
 function openChat(chatId, name) {
   if (!currentUser) return;
 
-  if (stopMessages) {
-    stopMessages();
-    stopMessages = null;
-  }
+  if (stopMessages) stopMessages();
+  stopMessages = null;
 
   activeChatId = chatId;
 
@@ -369,27 +386,25 @@ function openChat(chatId, name) {
     .collection("messages")
     .orderBy("createdAt", "asc")
     .onSnapshot(snapshot => {
+      if (activeChatId !== chatId) return;
+
       const box = el("messages");
       box.innerHTML = "";
 
       snapshot.forEach(doc => {
         const data = doc.data();
-
-        const message = document.createElement("div");
-
         const mine = data.senderId === currentUser?.uid;
+        const message = document.createElement("div");
 
         message.textContent =
           (mine ? "You: " : name + ": ") + data.text;
 
-        message.style.padding = "10px";
-        message.style.margin = "6px 0";
-        message.style.borderRadius = "10px";
-        message.style.background =
-          mine ? "#075eaa" : "#555";
-        message.style.color = "#fff";
+        message.style.cssText =
+          "padding:10px;margin:6px 0;border-radius:10px;" +
+          "color:white;overflow-wrap:anywhere;";
+
+        message.style.background = mine ? "#075eaa" : "#555";
         message.style.textAlign = mine ? "right" : "left";
-        message.style.overflowWrap = "anywhere";
 
         box.appendChild(message);
       });
@@ -399,10 +414,8 @@ function openChat(chatId, name) {
       }
 
       box.scrollTop = box.scrollHeight;
-
     }, error => {
-      el("messages").textContent =
-        "Error: " + error.message;
+      el("messages").textContent = "Error: " + error.message;
     });
 }
 
@@ -413,15 +426,14 @@ async function sendMessage() {
 
   const input = el("messageInput");
   const text = input.value.trim();
+  const chatId = activeChatId;
 
   if (!text) return;
 
   if (text.length > 1000) {
-    alert("Message 1000 characters se chhota rakho.");
+    alert("Message maximum 1000 characters ka ho.");
     return;
   }
-
-  const chatId = activeChatId;
 
   input.value = "";
 
@@ -432,12 +444,12 @@ async function sendMessage() {
       .add({
         senderId: currentUser.uid,
         text: text,
-        createdAt:
-          firebase.firestore.FieldValue.serverTimestamp()
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-
   } catch (error) {
-    if (!input.value) input.value = text;
+    if (activeChatId === chatId && !input.value) {
+      input.value = text;
+    }
     alert("Send Error: " + error.message);
   }
 }
@@ -446,7 +458,6 @@ async function sendMessage() {
 
 function listenChats() {
   if (stopChats) stopChats();
-
   if (!currentUser) return;
 
   stopChats = db.collection("chats")
@@ -462,21 +473,21 @@ function listenChats() {
       });
 
       renderChats();
-
     }, error => {
-      el("chatList").textContent =
-        "Error: " + error.message;
+      el("chatList").textContent = "Error: " + error.message;
+      el("recentChats").textContent = "Error: " + error.message;
     });
 }
+
+let renderVersion = 0;
 
 async function renderChats() {
   if (!currentUser) return;
 
   const uid = currentUser.uid;
+  const version = ++renderVersion;
   const list = el("chatList");
   const recent = el("recentChats");
-
-  if (!list || !recent) return;
 
   list.innerHTML = "";
   recent.innerHTML = "";
@@ -488,36 +499,29 @@ async function renderChats() {
   }
 
   for (const chat of chatsCache) {
-    const otherUid =
-      chat.participants.find(id => id !== uid);
-
+    const otherUid = chat.participants.find(id => id !== uid);
     if (!otherUid) continue;
 
     let name = "User";
 
     try {
-      const doc = await db.collection("users")
-        .doc(otherUid).get();
-
-      if (doc.exists) {
-        name = doc.data().name || "User";
-      }
+      const doc = await db.collection("users").doc(otherUid).get();
+      if (doc.exists) name = doc.data().name || "User";
     } catch (error) {
       console.log(error.message);
     }
 
-    if (currentUser?.uid !== uid) return;
+    if (currentUser?.uid !== uid || version !== renderVersion) {
+      return;
+    }
 
     [list, recent].forEach(box => {
       const button = document.createElement("button");
-
       button.textContent = "💬 " + name;
-      button.style.display = "block";
-      button.style.width = "100%";
-      button.style.marginBottom = "10px";
+      button.style.cssText =
+        "display:block;width:100%;margin-bottom:10px;";
 
       button.onclick = () => openChat(chat.id, name);
-
       box.appendChild(button);
     });
   }
@@ -533,12 +537,11 @@ auth.onAuthStateChanged(user => {
   stopChats = null;
   activeChatId = null;
   chatsCache = [];
+  renderVersion++;
 
   currentUser = user;
 
-  el("appHeader").style.display =
-    user ? "block" : "none";
-
+  el("appHeader").style.display = user ? "block" : "none";
   el("bottomNav").classList.toggle("hidden", !user);
 
   go(user ? "home" : "login");
@@ -557,7 +560,6 @@ window.showProfile = showProfile;
 window.saveProfile = saveProfile;
 window.sendMessage = sendMessage;
 
-// Reels upload is not implemented in this version.
 window.uploadReel = function() {
   el("reelStatus").textContent =
     "Reels upload abhi available nahi hai.";
