@@ -1,6 +1,7 @@
 
 // ===== KAICHAT APP.JS =====
 
+// FIREBASE CONFIG
 const firebaseConfig = {
   apiKey: "AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
   authDomain: "kaichat-bcf0b.firebaseapp.com",
@@ -19,12 +20,17 @@ if (!firebase.apps.length) {
 const auth = firebase.auth();
 const db = firebase.firestore();
 
+// ===== GLOBAL STATE =====
+
 let currentUser = null;
 let activeChatId = null;
 let stopMessages = null;
 let stopChats = null;
+let stopPublicMessages = null;
+let stopOnlineCount = null;
 let chatsCache = [];
 let chatVersion = 0;
+let presenceTimer = null;
 
 // ===== HELPERS =====
 
@@ -109,9 +115,11 @@ function go(page) {
   const header = el("appHeader");
   const nav = el("bottomNav");
 
-  if (header) header.style.display =
-    currentUser && page !== "login" && page !== "signup"
-      ? "flex" : "none";
+  if (header) {
+    header.style.display =
+      currentUser && page !== "login" && page !== "signup"
+        ? "flex" : "none";
+  }
 
   if (nav) {
     nav.classList.toggle(
@@ -122,8 +130,19 @@ function go(page) {
 
   if (page === "users") loadUsers();
   if (page === "profile") showProfile();
-  if (page === "chats" || page === "home") renderChats();
+
+  if (page === "chats" || page === "home") {
+    renderChats();
+  }
+
   if (page === "reels") loadReels();
+
+  if (page === "publicChat") {
+    loadPublicChat();
+    startOnlineCount();
+  } else {
+    stopPublicChatListeners();
+  }
 }
 
 // ===== LOGIN =====
@@ -213,6 +232,13 @@ async function logout() {
 
     stopMessages = null;
     stopChats = null;
+
+    stopPublicChatListeners();
+
+    if (presenceTimer) {
+      clearInterval(presenceTimer);
+      presenceTimer = null;
+    }
 
     await auth.signOut();
   } catch (error) {
@@ -502,7 +528,6 @@ async function toggleFollow(otherUid, button) {
 
 async function showFollowList(type) {
   if (!currentUser) return;
-
   if (type !== "followers" && type !== "following") return;
 
   const box = el("usersList");
@@ -598,7 +623,7 @@ async function startChat(otherUid, otherName) {
   }
 }
 
-// ===== OPEN CHAT =====
+// ===== OPEN PRIVATE CHAT =====
 
 async function openChat(chatId, name) {
   if (!currentUser) return;
@@ -643,13 +668,16 @@ async function openChat(chatId, name) {
   const otherProfile = otherId ? profiles[otherId] : {};
 
   const headerAvatar = el("chatHeaderAvatar");
+
   if (headerAvatar) {
     headerAvatar.replaceChildren(
       makeAvatar(otherProfile.name || name, otherProfile.photoURL, 48)
     );
   }
 
-  if (otherProfile.name) el("chatName").textContent = otherProfile.name;
+  if (otherProfile.name) {
+    el("chatName").textContent = otherProfile.name;
+  }
 
   stopMessages = db.collection("chats")
     .doc(chatId).collection("messages")
@@ -751,7 +779,7 @@ async function openChat(chatId, name) {
     });
 }
 
-// ===== SEND MESSAGE =====
+// ===== SEND PRIVATE MESSAGE =====
 
 async function sendMessage() {
   if (!currentUser || !activeChatId) return;
@@ -785,37 +813,267 @@ async function sendMessage() {
   }
 }
 
+// ==================================================
+// ===== PUBLIC CHAT =====
+// ==================================================
+
+// Stop public chat listeners
+
+function stopPublicChatListeners() {
+  if (stopPublicMessages) {
+    stopPublicMessages();
+    stopPublicMessages = null;
+  }
+
+  if (stopOnlineCount) {
+    stopOnlineCount();
+    stopOnlineCount = null;
+  }
+}
+
+// Load common public chat messages
+
+function loadPublicChat() {
+  if (!currentUser) return;
+
+  const box = el("publicMessages");
+  if (!box) return;
+
+  if (stopPublicMessages) {
+    stopPublicMessages();
+    stopPublicMessages = null;
+  }
+
+  box.textContent = "Loading Public Chat...";
+
+  stopPublicMessages = db.collection("publicMessages")
+    .orderBy("createdAt", "asc")
+    .limitToLast(100)
+    .onSnapshot(snapshot => {
+
+      if (!currentUser || !el("publicChat")?.classList.contains("active")) {
+        return;
+      }
+
+      box.innerHTML = "";
+
+      let lastDate = "";
+
+      snapshot.forEach(doc => {
+        const data = doc.data();
+
+        const dateText = formatMessageDate(data.createdAt);
+
+        if (dateText && dateText !== lastDate) {
+          box.appendChild(makeDateSeparator(dateText));
+          lastDate = dateText;
+        }
+
+        const mine = data.uid === currentUser.uid;
+
+        const row = document.createElement("div");
+        row.style.cssText =
+          "display:flex;align-items:flex-end;gap:8px;margin:12px 4px;";
+        row.style.flexDirection = mine ? "row-reverse" : "row";
+
+        const avatar = makeAvatar(
+          data.name || "User",
+          data.photoURL || "",
+          36
+        );
+
+        const bubble = document.createElement("div");
+        bubble.style.cssText =
+          "padding:10px 14px;border-radius:14px;color:white;" +
+          "overflow-wrap:anywhere;max-width:78%;white-space:pre-wrap;";
+        bubble.style.background = mine ? "#075bea" : "#555";
+
+        const sender = document.createElement("div");
+        sender.style.cssText =
+          "font-size:12px;font-weight:bold;margin-bottom:5px;";
+        sender.textContent = mine ? "You" : (data.name || "User");
+
+        const message = document.createElement("div");
+        message.textContent = data.text || "";
+
+        const time = document.createElement("div");
+        time.style.cssText =
+          "font-size:11px;opacity:.8;text-align:right;margin-top:5px;";
+        time.textContent = formatMessageTime(data.createdAt);
+
+        bubble.append(sender, message, time);
+        row.append(avatar, bubble);
+        box.appendChild(row);
+      });
+
+      if (snapshot.empty) {
+        box.textContent = "Public Chat mein abhi koi message nahi. Pehla message bhejein!";
+      }
+
+      box.scrollTop = box.scrollHeight;
+
+    }, error => {
+      box.textContent = "Public Chat Error: " + error.message;
+      console.log("Public Chat:", error.message);
+    });
+}
+
+// Send a public message
+
+async function sendPublicMessage() {
+  if (!currentUser) {
+    alert("Pehle login karein.");
+    return;
+  }
+
+  const input = el("publicMessageInput");
+  if (!input) return;
+
+  const message = input.value.trim();
+
+  if (!message) return;
+
+  if (message.length > 1000) {
+    alert("Message 1000 characters se chhota hona chahiye.");
+    return;
+  }
+
+  const uid = currentUser.uid;
+  const user = currentUser;
+
+  input.disabled = true;
+
+  try {
+    const userDoc = await db.collection("users").doc(uid).get();
+
+    if (currentUser?.uid !== uid) return;
+
+    const profile = userDoc.exists ? userDoc.data() : {};
+
+    await db.collection("publicMessages").add({
+      text: message,
+      uid,
+      name: profile.name || user.displayName || "User",
+      photoURL: profile.photoURL || "",
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    input.value = "";
+
+  } catch (error) {
+    alert("Public Message Error: " + error.message);
+  } finally {
+    input.disabled = false;
+  }
+}
+
+// ==================================================
+// ===== ONLINE USERS / PRESENCE =====
+// ==================================================
+
+// Update my online time
+
+async function updateMyPresence() {
+  if (!currentUser) return;
+
+  const uid = currentUser.uid;
+
+  try {
+    await db.collection("users").doc(uid).set({
+      lastActive: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+  } catch (error) {
+    console.log("Presence Error:", error.message);
+  }
+}
+
+// Start online users count
+
+function startOnlineCount() {
+  if (!currentUser) return;
+
+  const countBox = el("publicOnlineCount");
+  if (!countBox) return;
+
+  if (stopOnlineCount) {
+    stopOnlineCount();
+    stopOnlineCount = null;
+  }
+
+  function listenForOnlineUsers() {
+    const cutoff = new Date(Date.now() - 2 * 60 * 1000);
+
+    stopOnlineCount = db.collection("users")
+      .where("lastActive", ">", firebase.firestore.Timestamp.fromDate(cutoff))
+      .onSnapshot(snapshot => {
+        if (!currentUser) return;
+
+        countBox.textContent = snapshot.size + " Online";
+      }, error => {
+        countBox.textContent = "Online count unavailable";
+        console.log("Online count error:", error.message);
+      });
+  }
+
+  listenForOnlineUsers();
+}
+
+// ==================================================
 // ===== AUTH STATE =====
+// ==================================================
 
 auth.onAuthStateChanged(async user => {
   currentUser = user;
 
   if (user) {
     const userRef = db.collection("users").doc(user.uid);
-    const userDoc = await userRef.get();
 
-    if (!userDoc.exists) {
-      await userRef.set({
-        name: user.displayName || "User",
-        bio: "",
-        photoURL: "",
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
+    try {
+      const userDoc = await userRef.get();
+
+      if (currentUser?.uid !== user.uid) return;
+
+      if (!userDoc.exists) {
+        await userRef.set({
+          name: user.displayName || "User",
+          bio: "",
+          photoURL: "",
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      }
+
+      await updateMyPresence();
+
+      if (presenceTimer) clearInterval(presenceTimer);
+
+      presenceTimer = setInterval(() => {
+        updateMyPresence();
+      }, 60000);
+
+      go("home");
+
+      if (stopChats) stopChats();
+
+      stopChats = db.collection("chats")
+        .where("participants", "array-contains", user.uid)
+        .onSnapshot(() => {
+          if (currentUser?.uid === user.uid) {
+            renderChats();
+          }
+        }, error => {
+          console.log("Chat listener:", error.message);
+        });
+
+      renderChats();
+
+    } catch (error) {
+      console.log("Login setup error:", error.message);
+
+      const status = el("authStatus");
+      if (status) {
+        status.textContent = "Account setup error: " + error.message;
+      }
     }
-
-    go("home");
-
-    if (stopChats) stopChats();
-
-    stopChats = db.collection("chats")
-      .where("participants", "array-contains", user.uid)
-      .onSnapshot(() => {
-        renderChats();
-      }, error => {
-        console.log("Chat listener:", error.message);
-      });
-
-    renderChats();
 
   } else {
     if (stopMessages) stopMessages();
@@ -825,11 +1083,20 @@ auth.onAuthStateChanged(async user => {
     stopChats = null;
     activeChatId = null;
 
+    stopPublicChatListeners();
+
+    if (presenceTimer) {
+      clearInterval(presenceTimer);
+      presenceTimer = null;
+    }
+
     go("login");
   }
 });
 
-// ===== CHAT LIST =====
+// ==================================================
+// ===== PRIVATE CHAT LIST =====
+// ==================================================
 
 async function renderChats() {
   const box = el("chatList");
@@ -928,7 +1195,9 @@ async function renderChats() {
   }
 }
 
+// ==================================================
 // ===== REELS =====
+// ==================================================
 
 async function loadReels() {
   const box = el("reelsFeed");
@@ -1022,6 +1291,7 @@ async function uploadReel() {
 
     status.textContent = "Reel uploaded successfully.";
     fileInput.value = "";
+
     if (captionInput) captionInput.value = "";
 
     loadReels();
@@ -1031,7 +1301,9 @@ async function uploadReel() {
   }
 }
 
+// ==================================================
 // ===== GLOBAL FUNCTIONS =====
+// ==================================================
 
 window.kaiLogin = kaiLogin;
 window.createAccount = createAccount;
@@ -1049,3 +1321,7 @@ window.toggleFollow = toggleFollow;
 window.showProfile = showProfile;
 window.renderChats = renderChats;
 window.loadReels = loadReels;
+window.loadPublicChat = loadPublicChat;
+window.sendPublicMessage = sendPublicMessage;
+window.updateMyPresence = updateMyPresence;
+window.startOnlineCount = startOnlineCount;
