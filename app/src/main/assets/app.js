@@ -781,4 +781,271 @@ async function sendMessage() {
 
   } catch (error) {
     input.value = message;
-    alert
+    alert("Send failed: " + error.message);
+  }
+}
+
+// ===== AUTH STATE =====
+
+auth.onAuthStateChanged(async user => {
+  currentUser = user;
+
+  if (user) {
+    const userRef = db.collection("users").doc(user.uid);
+    const userDoc = await userRef.get();
+
+    if (!userDoc.exists) {
+      await userRef.set({
+        name: user.displayName || "User",
+        bio: "",
+        photoURL: "",
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    }
+
+    go("home");
+
+    if (stopChats) stopChats();
+
+    stopChats = db.collection("chats")
+      .where("participants", "array-contains", user.uid)
+      .onSnapshot(() => {
+        renderChats();
+      }, error => {
+        console.log("Chat listener:", error.message);
+      });
+
+    renderChats();
+
+  } else {
+    if (stopMessages) stopMessages();
+    if (stopChats) stopChats();
+
+    stopMessages = null;
+    stopChats = null;
+    activeChatId = null;
+
+    go("login");
+  }
+});
+
+// ===== CHAT LIST =====
+
+async function renderChats() {
+  const box = el("chatList");
+  const recent = el("recentChats");
+
+  if (!currentUser) return;
+
+  const uid = currentUser.uid;
+
+  try {
+    const snapshot = await db.collection("chats")
+      .where("participants", "array-contains", uid)
+      .get();
+
+    if (currentUser?.uid !== uid) return;
+
+    chatsCache = [];
+
+    for (const doc of snapshot.docs) {
+      const data = doc.data();
+      const otherUid = (data.participants || []).find(id => id !== uid);
+
+      if (!otherUid) continue;
+
+      const userDoc = await db.collection("users").doc(otherUid).get();
+      const profile = userDoc.exists ? userDoc.data() : {};
+
+      const messages = await doc.ref.collection("messages")
+        .orderBy("createdAt", "desc")
+        .limit(1)
+        .get();
+
+      const lastMessage = messages.empty
+        ? null : messages.docs[0].data();
+
+      chatsCache.push({
+        id: doc.id,
+        otherUid,
+        name: profile.name || "User",
+        photoURL: profile.photoURL || "",
+        lastMessage: lastMessage?.text || "Start chatting"
+      });
+    }
+
+    if (currentUser?.uid !== uid) return;
+
+    chatsCache.sort((a, b) =>
+      (b.lastMessage || "").localeCompare(a.lastMessage || "")
+    );
+
+    const renderInto = target => {
+      if (!target) return;
+
+      target.innerHTML = "";
+
+      if (!chatsCache.length) {
+        target.textContent = "Abhi koi chat nahi hai.";
+        return;
+      }
+
+      chatsCache.forEach(chat => {
+        const row = document.createElement("div");
+        row.style.cssText =
+          "display:flex;align-items:center;gap:10px;" +
+          "padding:12px;border-bottom:1px solid #ddd;";
+
+        const avatar = makeAvatar(chat.name, chat.photoURL);
+
+        const details = document.createElement("div");
+        details.style.flex = "1";
+
+        const name = document.createElement("strong");
+        name.textContent = chat.name;
+
+        const last = document.createElement("p");
+        last.style.cssText = "margin:4px 0;color:#777;";
+        last.textContent = chat.lastMessage;
+
+        details.append(name, last);
+
+        const button = document.createElement("button");
+        button.textContent = "Open Chat";
+        button.onclick = () => openChat(chat.id, chat.name);
+
+        row.append(avatar, details, button);
+        target.appendChild(row);
+      });
+    };
+
+    renderInto(box);
+    renderInto(recent);
+
+  } catch (error) {
+    if (box) box.textContent = "Error: " + error.message;
+    console.log("Render chats:", error.message);
+  }
+}
+
+// ===== REELS =====
+
+async function loadReels() {
+  const box = el("reelsFeed");
+  if (!box || !currentUser) return;
+
+  box.textContent = "Loading reels...";
+
+  try {
+    const snapshot = await db.collection("reels")
+      .orderBy("createdAt", "desc")
+      .limit(30)
+      .get();
+
+    box.innerHTML = "";
+
+    if (snapshot.empty) {
+      box.textContent = "Abhi koi reel nahi hai.";
+      return;
+    }
+
+    snapshot.forEach(doc => {
+      const data = doc.data();
+
+      const item = document.createElement("div");
+      item.style.cssText =
+        "margin:12px 0;padding:10px;border:1px solid #ddd;" +
+        "border-radius:12px;";
+
+      const video = document.createElement("video");
+      video.src = data.videoURL;
+      video.controls = true;
+      video.playsInline = true;
+      video.style.cssText =
+        "width:100%;max-height:450px;border-radius:10px;";
+
+      const caption = document.createElement("p");
+      caption.textContent = data.caption || "";
+
+      item.append(video, caption);
+      box.appendChild(item);
+    });
+
+  } catch (error) {
+    box.textContent = "Reels Error: " + error.message;
+  }
+}
+
+async function uploadReel() {
+  if (!currentUser) return;
+
+  const fileInput = el("reelFile");
+  const captionInput = el("reelCaption");
+  const status = el("reelStatus");
+
+  const file = fileInput?.files?.[0];
+
+  if (!file) {
+    status.textContent = "Video select karo.";
+    return;
+  }
+
+  if (!file.type.startsWith("video/")) {
+    status.textContent = "Video file select karo.";
+    return;
+  }
+
+  status.textContent = "Uploading video...";
+
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("upload_preset", UPLOAD_PRESET);
+
+    const response = await fetch(
+      `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/video/upload`,
+      { method: "POST", body: form }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.secure_url) {
+      throw new Error(result.error?.message || "Video upload failed.");
+    }
+
+    await db.collection("reels").add({
+      uid: currentUser.uid,
+      videoURL: result.secure_url,
+      caption: captionInput?.value.trim() || "",
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    status.textContent = "Reel uploaded successfully.";
+    fileInput.value = "";
+    if (captionInput) captionInput.value = "";
+
+    loadReels();
+
+  } catch (error) {
+    status.textContent = "Upload Error: " + error.message;
+  }
+}
+
+// ===== GLOBAL FUNCTIONS =====
+
+window.kaiLogin = kaiLogin;
+window.createAccount = createAccount;
+window.resetPassword = resetPassword;
+window.logout = logout;
+window.go = go;
+window.sendMessage = sendMessage;
+window.openChat = openChat;
+window.startChat = startChat;
+window.saveProfile = saveProfile;
+window.uploadReel = uploadReel;
+window.loadUsers = loadUsers;
+window.showFollowList = showFollowList;
+window.toggleFollow = toggleFollow;
+window.showProfile = showProfile;
+window.renderChats = renderChats;
+window.loadReels = loadReels;
