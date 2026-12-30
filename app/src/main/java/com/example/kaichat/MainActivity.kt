@@ -9,16 +9,27 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.webkit.ValueCallback
+import android.webkit.JavascriptInterface
+import android.os.Build
+import android.content.pm.PackageManager
+import android.Manifest
+import android.util.Log
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : Activity() {
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val fileRequestCode = 1001
+    private val notificationRequestCode = 2001
+
+    private lateinit var webView: WebView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val webView = WebView(this)
+        requestNotificationPermission()
+
+        webView = WebView(this)
 
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
@@ -47,7 +58,10 @@ class MainActivity : Activity() {
 
                 return try {
                     startActivityForResult(
-                        Intent.createChooser(intent, "Select Photo or Video"),
+                        Intent.createChooser(
+                            intent,
+                            "Select Photo or Video"
+                        ),
                         fileRequestCode
                     )
                     true
@@ -59,8 +73,56 @@ class MainActivity : Activity() {
             }
         }
 
+        webView.addJavascriptInterface(
+            NotificationBridge(),
+            "AndroidNotifications"
+        )
+
         setContentView(webView)
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    notificationRequestCode
+                )
+            }
+        }
+    }
+
+    inner class NotificationBridge {
+
+        @JavascriptInterface
+        fun requestFcmToken() {
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { token ->
+                    Log.d("KaiChatFCM", "FCM token received")
+
+                    runOnUiThread {
+                        val safeToken = token.replace("\\", "\\\\")
+                            .replace("'", "\\'")
+
+                        webView.evaluateJavascript(
+                            "window.onNativeFcmToken && " +
+                            "window.onNativeFcmToken('$safeToken')",
+                            null
+                        )
+                    }
+                }
+                .addOnFailureListener { error ->
+                    Log.e(
+                        "KaiChatFCM",
+                        "FCM token error",
+                        error
+                    )
+                }
+        }
     }
 
     override fun onActivityResult(
@@ -71,14 +133,22 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
 
         if (requestCode == fileRequestCode) {
-            val result = if (resultCode == RESULT_OK && data?.data != null) {
-                arrayOf(data.data!!)
-            } else {
-                null
-            }
+            val result =
+                if (resultCode == RESULT_OK && data?.data != null) {
+                    arrayOf(data.data!!)
+                } else {
+                    null
+                }
 
             fileCallback?.onReceiveValue(result)
             fileCallback = null
         }
+    }
+
+    override fun onDestroy() {
+        fileCallback?.onReceiveValue(null)
+        fileCallback = null
+        webView.destroy()
+        super.onDestroy()
     }
 }
