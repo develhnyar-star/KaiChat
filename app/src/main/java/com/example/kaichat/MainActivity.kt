@@ -38,12 +38,16 @@ class MainActivity : Activity() {
                 fileCallback = callback
 
                 val intent = Intent(Intent.ACTION_GET_CONTENT)
-                intent.type = "image/*"
+                intent.type = "*/*"
+                intent.putExtra(
+                    Intent.EXTRA_MIME_TYPES,
+                    arrayOf("image/*", "video/*")
+                )
                 intent.addCategory(Intent.CATEGORY_OPENABLE)
 
                 return try {
                     startActivityForResult(
-                        Intent.createChooser(intent, "Select Profile Picture"),
+                        Intent.createChooser(intent, "Select Photo or Video"),
                         fileRequestCode
                     )
                     true
