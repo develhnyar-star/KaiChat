@@ -14,6 +14,7 @@ import android.os.Build
 import android.content.pm.PackageManager
 import android.Manifest
 import android.util.Log
+import android.widget.Toast
 import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : Activity() {
@@ -100,17 +101,27 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun requestFcmToken() {
+            Log.d("KaiChatFCM", "FCM token request started")
+
             FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { token ->
+
                     Log.d("KaiChatFCM", "FCM token received")
 
                     runOnUiThread {
-                        val safeToken = token.replace("\\", "\\\\")
+                        Toast.makeText(
+                            this@MainActivity,
+                            "FCM Token Received",
+                            Toast.LENGTH_LONG
+                        ).show()
+
+                        val safeToken = token
+                            .replace("\\", "\\\\")
                             .replace("'", "\\'")
 
                         webView.evaluateJavascript(
                             "window.onNativeFcmToken && " +
-                            "window.onNativeFcmToken('$safeToken')",
+                                "window.onNativeFcmToken('$safeToken')",
                             null
                         )
                     }
@@ -121,6 +132,14 @@ class MainActivity : Activity() {
                         "FCM token error",
                         error
                     )
+
+                    runOnUiThread {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "FCM Token Error: ${error.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
         }
     }
