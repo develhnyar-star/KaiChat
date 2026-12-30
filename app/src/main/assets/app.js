@@ -27,10 +27,53 @@ let stopPublicMessages = null;
 let stopOnlineCount = null;
 let presenceTimer = null;
 let chatVersion = 0;
+let pendingFcmToken = null;
+
+// ===== ELEMENT HELPER =====
 
 function el(id) {
   return document.getElementById(id);
 }
+
+// ===== FCM TOKEN =====
+
+async function saveFcmToken(token) {
+  if (!currentUser || !token) {
+    pendingFcmToken = token;
+    return;
+  }
+
+  try {
+    await db.collection("users").doc(currentUser.uid).set({
+      fcmToken: token,
+      fcmTokenUpdatedAt:
+        firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    console.log("KaiChat FCM token saved.");
+  } catch (error) {
+    console.log("FCM token save error:", error.message);
+  }
+}
+
+window.onNativeFcmToken = function(token) {
+  if (!token) return;
+
+  pendingFcmToken = token;
+  saveFcmToken(token);
+};
+
+function requestNativeFcmToken() {
+  if (window.AndroidNotifications) {
+    try {
+      window.AndroidNotifications.requestFcmToken();
+    } catch (error) {
+      console.log("FCM request error:", error.message);
+    }
+  }
+}
+
+// ===== AVATAR =====
 
 function makeAvatar(name, photoURL, size = 48) {
   const avatar = document.createElement("div");
@@ -55,6 +98,8 @@ function makeAvatar(name, photoURL, size = 48) {
 
   return avatar;
 }
+
+// ===== MESSAGE TIME =====
 
 function formatMessageTime(timestamp) {
   if (!timestamp || !timestamp.toDate) {
@@ -742,7 +787,6 @@ async function openChat(chatId, name) {
 
         bubble.appendChild(label);
 
-        // SHOW CHAT IMAGE
         if (data.imageURL) {
           const image = document.createElement("img");
           image.src = data.imageURL;
@@ -760,7 +804,6 @@ async function openChat(chatId, name) {
           bubble.appendChild(image);
         }
 
-        // SHOW TEXT
         if (data.text) {
           const content = document.createElement("div");
           content.textContent = data.text;
@@ -882,7 +925,6 @@ async function sendMessage() {
   try {
     let imageURL = "";
 
-    // UPLOAD IMAGE TO CLOUDINARY
     if (file) {
       if (preview) {
         preview.textContent = "Uploading photo...";
@@ -918,13 +960,8 @@ async function sendMessage() {
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
 
-    if (message) {
-      messageData.text = message;
-    }
-
-    if (imageURL) {
-      messageData.imageURL = imageURL;
-    }
+    if (message) messageData.text = message;
+    if (imageURL) messageData.imageURL = imageURL;
 
     await db.collection("chats").doc(chatId)
       .collection("messages").add(messageData);
@@ -1126,6 +1163,12 @@ auth.onAuthStateChanged(async user => {
   currentUser = user;
 
   if (user) {
+    requestNativeFcmToken();
+
+    if (pendingFcmToken) {
+      saveFcmToken(pendingFcmToken);
+    }
+
     const userRef = db.collection("users").doc(user.uid);
 
     try {
