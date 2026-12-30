@@ -60,7 +60,7 @@
       <div id="usersList"></div>
     </section>
 
-    <!-- PRIVATE CHATS (EXISTING) -->
+    <!-- PRIVATE CHATS -->
     <section id="chats" class="page">
       <h2>My Chats</h2>
       <div id="chatList"></div>
@@ -68,7 +68,6 @@
 
     <!-- PUBLIC CHAT -->
     <section id="publicChat" class="page">
-
       <div style="
         display:flex;
         justify-content:space-between;
@@ -80,12 +79,8 @@
         margin-bottom:12px;
       ">
         <div>
-          <h2 style="margin:0;color:#075bea;">
-            👥 Public Chat
-          </h2>
-          <p style="margin:5px 0 0;">
-            Chat with all KaiChat users!
-          </p>
+          <h2 style="margin:0;color:#075bea;">👥 Public Chat</h2>
+          <p style="margin:5px 0 0;">Chat with all KaiChat users!</p>
         </div>
 
         <div id="publicOnlineCount" style="
@@ -110,28 +105,19 @@
         Loading Public Chat...
       </div>
 
-      <div style="
-        display:flex;
-        gap:8px;
-        margin-top:10px;
-      ">
+      <div style="display:flex;gap:8px;margin-top:10px;">
         <input
           id="publicMessageInput"
           type="text"
           placeholder="Type a message..."
           style="flex:1;min-width:0;"
         >
-
-        <button onclick="sendPublicMessage()">
-          Send
-        </button>
+        <button onclick="sendPublicMessage()">Send</button>
       </div>
-
     </section>
 
     <!-- PRIVATE CHAT -->
     <section id="chat" class="page">
-
       <div id="chatHeader" style="
         display:flex;
         align-items:center;
@@ -141,7 +127,6 @@
         color:white;
         border-radius:12px;
       ">
-
         <div id="chatHeaderAvatar" style="
           width:48px;
           height:48px;
@@ -159,28 +144,33 @@
           <h2 id="chatName" style="margin:0">Chat</h2>
           <div id="chatPresence"></div>
         </div>
-
       </div>
 
       <div id="messages"></div>
 
-      <input
-        id="messageInput"
-        type="text"
-        placeholder="Write a message"
-      >
-
+      <input id="messageInput" type="text" placeholder="Write a message">
       <button onclick="sendMessage()">Send</button>
       <button onclick="go('chats')">Back</button>
-
     </section>
 
     <!-- REELS -->
     <section id="reels" class="page">
       <h2>Reels</h2>
-      <input id="reelCaption" type="text" placeholder="Write a caption">
-      <input id="reelFile" type="file" accept="video/*">
-      <button onclick="uploadReel()">Upload Video</button>
+
+      <input
+        id="reelCaption"
+        type="text"
+        placeholder="Write a caption"
+      >
+
+      <input
+        id="reelFile"
+        type="file"
+        accept="image/*,video/*"
+      >
+
+      <button onclick="uploadReel()">Upload Photo / Video</button>
+
       <p id="reelStatus"></p>
       <div id="reelsFeed"></div>
     </section>
