@@ -1,3 +1,4 @@
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -36,6 +37,10 @@ button:active {
   opacity: 0.8;
 }
 
+button:disabled {
+  opacity: 0.6;
+}
+
 input, textarea {
   width: 100%;
   padding: 14px;
@@ -57,7 +62,7 @@ input::placeholder, textarea::placeholder {
 }
 
 header {
-  background: #075bea;
+  background: linear-gradient(110deg, #063b9e, #075bea, #4935c7);
   color: white;
   padding: 12px 16px;
   display: flex;
@@ -91,7 +96,7 @@ header {
   display: none !important;
 }
 
-/* HOME SCREEN */
+/* HOME */
 
 .home-banner {
   background: linear-gradient(135deg, #075bea, #6945e8);
@@ -247,7 +252,7 @@ header {
   color: #075bea;
 }
 
-/* CHAT SCREEN */
+/* PRIVATE CHAT */
 
 #chat.active {
   display: flex;
@@ -325,6 +330,120 @@ header {
 
 .chatComposer button {
   border-radius: 24px;
+}
+
+/* PUBLIC CHAT - MODERN DESIGN */
+
+#publicChat.active {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 65px);
+  padding: 12px;
+  padding-bottom: 12px;
+  overflow: hidden;
+  color: #f1f5ff;
+  background:
+    radial-gradient(ellipse at top right, #123c80 0%, transparent 45%),
+    linear-gradient(180deg, #101e3c, #080f20);
+}
+
+#publicChat h2,
+#publicChat h3 {
+  color: white;
+  margin-bottom: 8px;
+}
+
+#publicOnlineCount {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  padding: 7px 13px;
+  margin: 3px 0 10px;
+  border: 1px solid #28dca0;
+  border-radius: 30px;
+  background: #0a302e;
+  color: #8bffcb;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+#publicOnlineCount::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #31ef9c;
+  box-shadow: 0 0 9px #31ef9c;
+}
+
+#publicMessages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 3px;
+  border-radius: 16px;
+  background-color: #0b152b;
+  background-image:
+    radial-gradient(#34517d55 1px, transparent 1px);
+  background-size: 22px 22px;
+  scrollbar-width: thin;
+  scrollbar-color: #375487 transparent;
+}
+
+#publicMessages > div {
+  text-shadow: 0 1px 2px #0003;
+}
+
+#publicMessages img {
+  border: 2px solid #65a3ff;
+  border-radius: 50%;
+}
+
+#publicChat .chatComposer {
+  background: #14223c;
+  border: 1px solid #344d77;
+  border-radius: 24px;
+  margin-top: 10px;
+  padding: 5px 8px;
+}
+
+#publicMessageInput {
+  background: #0b152b;
+  color: white;
+  border: 1px solid #344d77;
+  border-radius: 24px;
+  margin: 0;
+  padding: 12px;
+}
+
+#publicMessageInput::placeholder {
+  color: #a4b4d1;
+}
+
+#publicMessageInput:focus {
+  border-color: #43a1ff;
+}
+
+#publicChat .chatComposer button {
+  background: linear-gradient(135deg, #008cff, #075bea);
+  color: white;
+  box-shadow: 0 3px 10px #007bff55;
+  padding: 12px 15px;
+}
+
+#bottomNav {
+  background: #101a2d;
+  border-top: 1px solid #304463;
+}
+
+#bottomNav button {
+  color: #c4d4f2;
+}
+
+#bottomNav button:active {
+  background: #173e78;
+  color: #62b8ff;
 }
 
 /* LOGIN AND SIGNUP */
