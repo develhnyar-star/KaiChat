@@ -33,18 +33,21 @@ function el(id) {
 
 function makeAvatar(name, photoURL, size = 48) {
   const avatar = document.createElement("div");
+
   avatar.style.cssText =
     `width:${size}px;height:${size}px;border-radius:50%;` +
     "overflow:hidden;flex-shrink:0;background:#075bea;" +
     "color:white;display:flex;align-items:center;" +
     "justify-content:center;font-size:20px;";
 
-  avatar.textContent = (name || "U").charAt(0).toUpperCase();
+  avatar.textContent =
+    (name || "U").charAt(0).toUpperCase();
 
   if (photoURL) {
     const img = document.createElement("img");
     img.alt = "Profile picture";
-    img.style.cssText = "width:100%;height:100%;object-fit:cover;";
+    img.style.cssText =
+      "width:100%;height:100%;object-fit:cover;";
     img.onload = () => avatar.replaceChildren(img);
     img.src = photoURL;
   }
@@ -53,7 +56,10 @@ function makeAvatar(name, photoURL, size = 48) {
 }
 
 function formatMessageTime(timestamp) {
-  if (!timestamp || !timestamp.toDate) return "Sending...";
+  if (!timestamp || !timestamp.toDate) {
+    return "Sending...";
+  }
+
   return timestamp.toDate().toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
@@ -67,10 +73,16 @@ function formatMessageDate(timestamp) {
   const date = timestamp.toDate();
   const today = new Date();
   const yesterday = new Date();
+
   yesterday.setDate(today.getDate() - 1);
 
-  if (date.toDateString() === today.toDateString()) return "Today";
-  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  if (date.toDateString() === today.toDateString()) {
+    return "Today";
+  }
+
+  if (date.toDateString() === yesterday.toDateString()) {
+    return "Yesterday";
+  }
 
   return date.toLocaleDateString("en-GB", {
     day: "numeric",
@@ -81,7 +93,8 @@ function formatMessageDate(timestamp) {
 
 function makeDateSeparator(text) {
   const div = document.createElement("div");
-  div.style.cssText = "text-align:center;margin:15px;color:#888;";
+  div.style.cssText =
+    "text-align:center;margin:15px;color:#888;";
   div.textContent = text;
   return div;
 }
@@ -175,7 +188,9 @@ async function createAccount() {
       email, password
     );
 
-    await result.user.updateProfile({ displayName: name });
+    await result.user.updateProfile({
+      displayName: name
+    });
 
     await db.collection("users").doc(result.user.uid).set({
       name,
@@ -269,11 +284,13 @@ async function showProfile() {
       if (!selected) return;
 
       const reader = new FileReader();
+
       reader.onload = event => {
         photo.src = event.target.result;
         photo.style.display = "inline-block";
         status.textContent = "Photo selected. Save Profile dabao.";
       };
+
       reader.readAsDataURL(selected);
     };
 
@@ -327,7 +344,9 @@ async function saveProfile() {
       const result = await response.json();
 
       if (!response.ok || !result.secure_url) {
-        throw new Error(result.error?.message || "Photo upload failed.");
+        throw new Error(
+          result.error?.message || "Photo upload failed."
+        );
       }
 
       profile.photoURL = result.secure_url;
@@ -367,23 +386,30 @@ async function loadUsers() {
   followingBtn.onclick = () => showFollowList("following");
 
   const peopleBox = document.createElement("div");
+
   box.replaceChildren(followersBtn, followingBtn, peopleBox);
   peopleBox.textContent = "Loading users...";
 
   try {
     const [users, following] = await Promise.all([
       db.collection("users").get(),
-      db.collection("users").doc(uid).collection("following").get()
+      db.collection("users").doc(uid)
+        .collection("following").get()
     ]);
 
-    if (currentUser?.uid !== uid || !peopleBox.isConnected) return;
+    if (currentUser?.uid !== uid || !peopleBox.isConnected) {
+      return;
+    }
 
-    const followed = new Set(following.docs.map(doc => doc.id));
+    const followed = new Set(
+      following.docs.map(doc => doc.id)
+    );
 
     const people = users.docs
       .filter(doc => doc.id !== uid)
       .map(doc => {
         const data = doc.data();
+
         return {
           uid: doc.id,
           name: data.name || "User",
@@ -415,6 +441,7 @@ async function loadUsers() {
         "border-radius:14px;flex-wrap:wrap;";
 
       const avatar = makeAvatar(person.name, person.photoURL);
+
       const details = document.createElement("div");
       details.style.cssText = "flex:1;min-width:90px;";
 
@@ -424,18 +451,21 @@ async function loadUsers() {
       const status = document.createElement("div");
       status.style.cssText = "font-size:12px;margin-top:4px;";
       status.style.color = isOnline(person) ? "#16a34a" : "#888";
-      status.textContent = isOnline(person) ? "🟢 Online" : "⚪ Offline";
+      status.textContent = isOnline(person)
+        ? "🟢 Online" : "⚪ Offline";
 
       details.append(name, status);
 
       const followBtn = document.createElement("button");
       followBtn.textContent = followed.has(person.uid)
         ? "Following" : "Follow";
-      followBtn.onclick = () => toggleFollow(person.uid, followBtn);
+      followBtn.onclick = () =>
+        toggleFollow(person.uid, followBtn);
 
       const chatBtn = document.createElement("button");
       chatBtn.textContent = "Chat";
-      chatBtn.onclick = () => startChat(person.uid, person.name);
+      chatBtn.onclick = () =>
+        startChat(person.uid, person.name);
 
       row.append(avatar, details, followBtn, chatBtn);
       peopleBox.appendChild(row);
@@ -527,12 +557,14 @@ async function showFollowList(type) {
       empty.textContent = type === "followers"
         ? "Abhi koi follower nahi hai."
         : "Abhi aap kisi ko follow nahi kar rahe.";
+
       box.appendChild(empty);
       return;
     }
 
     for (const item of snapshot.docs) {
       const personUid = item.id;
+
       const userDoc = await db.collection("users")
         .doc(personUid).get();
 
@@ -549,6 +581,7 @@ async function showFollowList(type) {
         "border-radius:10px;";
 
       const avatar = makeAvatar(name, data.photoURL);
+
       const label = document.createElement("span");
       label.textContent = name;
       label.style.flex = "1";
@@ -608,7 +641,9 @@ async function openChat(chatId, name) {
   const profiles = {};
 
   try {
-    const chatDoc = await db.collection("chats").doc(chatId).get();
+    const chatDoc = await db.collection("chats")
+      .doc(chatId).get();
+
     const participants = chatDoc.data()?.participants || [];
 
     await Promise.all(participants.map(async id => {
@@ -665,7 +700,9 @@ async function openChat(chatId, name) {
         ) {
           doc.ref.update({
             seenBy: firebase.firestore.FieldValue.arrayUnion(uid)
-          }).catch(error => console.log("Seen Error:", error.message));
+          }).catch(error =>
+            console.log("Seen Error:", error.message)
+          );
         }
 
         const dateText = formatMessageDate(data.createdAt);
@@ -676,14 +713,17 @@ async function openChat(chatId, name) {
         }
 
         const profile = profiles[data.senderId] || {};
-        const senderName = mine ? "You" : (profile.name || name || "User");
+        const senderName = mine
+          ? "You" : (profile.name || name || "User");
 
         const row = document.createElement("div");
         row.style.cssText =
           "display:flex;align-items:flex-end;gap:8px;margin:10px 4px;";
         row.style.flexDirection = mine ? "row-reverse" : "row";
 
-        const avatar = makeAvatar(senderName, profile.photoURL || "", 36);
+        const avatar = makeAvatar(
+          senderName, profile.photoURL || "", 36
+        );
 
         const bubble = document.createElement("div");
         bubble.style.cssText =
@@ -709,12 +749,15 @@ async function openChat(chatId, name) {
         if (mine) {
           const status = document.createElement("div");
           const seen = (data.seenBy || []).some(id => id !== uid);
+
           status.style.cssText =
             "font-size:11px;text-align:right;margin-top:3px;";
           status.style.color = seen ? "#a5f3fc" : "#fff";
           status.textContent = seen
             ? "✓✓ Seen"
-            : doc.metadata.hasPendingWrites ? "Sending..." : "✓ Sent";
+            : doc.metadata.hasPendingWrites
+              ? "Sending..." : "✓ Sent";
+
           bubble.appendChild(status);
         }
 
@@ -795,7 +838,8 @@ function loadPublicChat() {
     .orderBy("createdAt", "asc")
     .limitToLast(100)
     .onSnapshot(snapshot => {
-      if (!currentUser || !el("publicChat")?.classList.contains("active")) {
+      if (!currentUser ||
+          !el("publicChat")?.classList.contains("active")) {
         return;
       }
 
@@ -830,7 +874,7 @@ function loadPublicChat() {
 
         const sender = document.createElement("div");
         sender.style.cssText =
-          "font-size:12px;font-weight:bold;margin-bottom:5px;";
+          "font-size:12px;font-weight:bold;margin-bottom:4px;";
         sender.textContent = mine ? "You" : (data.name || "User");
 
         const message = document.createElement("div");
@@ -932,7 +976,8 @@ function startOnlineCount() {
   const cutoff = new Date(Date.now() - 120000);
 
   stopOnlineCount = db.collection("users")
-    .where("lastActive", ">", firebase.firestore.Timestamp.fromDate(cutoff))
+    .where("lastActive", ">",
+      firebase.firestore.Timestamp.fromDate(cutoff))
     .onSnapshot(snapshot => {
       if (!currentUser) return;
       countBox.textContent = snapshot.size + " Online";
@@ -984,6 +1029,7 @@ auth.onAuthStateChanged(async user => {
       renderChats();
     } catch (error) {
       console.log("Login setup error:", error.message);
+
       const status = el("authStatus");
       if (status) {
         status.textContent = "Account setup error: " + error.message;
@@ -1014,6 +1060,7 @@ auth.onAuthStateChanged(async user => {
 async function renderChats() {
   const box = el("chatList");
   const recent = el("recentChats");
+
   if (!currentUser) return;
 
   const uid = currentUser.uid;
@@ -1028,10 +1075,14 @@ async function renderChats() {
 
     for (const doc of snapshot.docs) {
       const data = doc.data();
-      const otherUid = (data.participants || []).find(id => id !== uid);
+      const otherUid = (data.participants || [])
+        .find(id => id !== uid);
+
       if (!otherUid) continue;
 
-      const userDoc = await db.collection("users").doc(otherUid).get();
+      const userDoc = await db.collection("users")
+        .doc(otherUid).get();
+
       const profile = userDoc.exists ? userDoc.data() : {};
 
       const messages = await doc.ref.collection("messages")
@@ -1051,6 +1102,7 @@ async function renderChats() {
     }
 
     if (currentUser?.uid !== uid) return;
+
     chats.sort((a, b) => b.time - a.time);
 
     const renderInto = target => {
@@ -1098,17 +1150,21 @@ async function renderChats() {
   }
 }
 
-// ===== REELS =====
+// ===== REELS PHOTO + VIDEO =====
 
 async function loadReels() {
   const box = el("reelsFeed");
   if (!box || !currentUser) return;
 
+  const uid = currentUser.uid;
   box.textContent = "Loading reels...";
 
   try {
     const snapshot = await db.collection("reels")
-      .orderBy("createdAt", "desc").limit(30).get();
+      .orderBy("createdAt", "desc")
+      .limit(30).get();
+
+    if (currentUser?.uid !== uid) return;
 
     box.innerHTML = "";
 
@@ -1119,29 +1175,46 @@ async function loadReels() {
 
     snapshot.forEach(doc => {
       const data = doc.data();
+      const url = data.videoURL || "";
 
       const item = document.createElement("div");
       item.style.cssText =
         "margin:12px 0;padding:10px;border:1px solid #ddd;" +
         "border-radius:12px;";
 
-      const video = document.createElement("video");
-      video.src = data.videoURL;
-      video.controls = true;
-      video.playsInline = true;
-      video.style.cssText =
-        "width:100%;max-height:450px;border-radius:10px;";
+      const isImage = url.includes("/image/upload/");
+
+      const media = document.createElement(
+        isImage ? "img" : "video"
+      );
+
+      media.src = url;
+
+      if (!isImage) {
+        media.controls = true;
+        media.playsInline = true;
+        media.preload = "metadata";
+      } else {
+        media.alt = "Photo reel";
+        media.loading = "lazy";
+      }
+
+      media.style.cssText =
+        "width:100%;max-height:450px;" +
+        "object-fit:contain;border-radius:10px;";
 
       const caption = document.createElement("p");
       caption.textContent = data.caption || "";
 
-      item.append(video, caption);
+      item.append(media, caption);
       box.appendChild(item);
     });
   } catch (error) {
     box.textContent = "Reels Error: " + error.message;
   }
 }
+
+// ===== UPLOAD PHOTO OR VIDEO REEL =====
 
 async function uploadReel() {
   if (!currentUser) return;
@@ -1152,17 +1225,26 @@ async function uploadReel() {
   const file = fileInput?.files?.[0];
   const uid = currentUser.uid;
 
+  if (!status) return;
+
   if (!file) {
-    status.textContent = "Video select karo.";
+    status.textContent = "Photo ya video select karo.";
     return;
   }
 
-  if (!file.type.startsWith("video/")) {
-    status.textContent = "Video file select karo.";
+  const isImage = file.type.startsWith("image/");
+  const isVideo = file.type.startsWith("video/");
+
+  if (!isImage && !isVideo) {
+    status.textContent = "Sirf photo ya video select karo.";
     return;
   }
 
-  status.textContent = "Uploading video...";
+  const type = isImage ? "image" : "video";
+  const caption = captionInput?.value.trim() || "";
+
+  status.textContent = "Uploading...";
+  fileInput.disabled = true;
 
   try {
     const form = new FormData();
@@ -1170,14 +1252,16 @@ async function uploadReel() {
     form.append("upload_preset", UPLOAD_PRESET);
 
     const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/video/upload`,
+      `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/${type}/upload`,
       { method: "POST", body: form }
     );
 
     const result = await response.json();
 
     if (!response.ok || !result.secure_url) {
-      throw new Error(result.error?.message || "Video upload failed.");
+      throw new Error(
+        result.error?.message || "Upload failed."
+      );
     }
 
     if (currentUser?.uid !== uid) return;
@@ -1185,16 +1269,20 @@ async function uploadReel() {
     await db.collection("reels").add({
       uid,
       videoURL: result.secure_url,
-      caption: captionInput?.value.trim() || "",
+      caption,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
 
     status.textContent = "Reel uploaded successfully.";
     fileInput.value = "";
+
     if (captionInput) captionInput.value = "";
+
     loadReels();
   } catch (error) {
     status.textContent = "Upload Error: " + error.message;
+  } finally {
+    fileInput.disabled = false;
   }
 }
 
