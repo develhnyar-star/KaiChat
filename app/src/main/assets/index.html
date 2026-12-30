@@ -118,6 +118,7 @@
 
     <!-- PRIVATE CHAT -->
     <section id="chat" class="page">
+
       <div id="chatHeader" style="
         display:flex;
         align-items:center;
@@ -148,9 +149,41 @@
 
       <div id="messages"></div>
 
-      <input id="messageInput" type="text" placeholder="Write a message">
-      <button onclick="sendMessage()">Send</button>
+      <div id="chatImagePreview" style="margin-top:8px;"></div>
+
+      <div style="
+        display:flex;
+        gap:8px;
+        align-items:center;
+        margin-top:10px;
+      ">
+
+        <input
+          id="chatImageInput"
+          type="file"
+          accept="image/*"
+          style="display:none;"
+          onchange="previewChatImage()"
+        >
+
+        <button
+          type="button"
+          onclick="document.getElementById('chatImageInput').click()"
+        >📷 Photo</button>
+
+        <input
+          id="messageInput"
+          type="text"
+          placeholder="Write a message"
+          style="flex:1;min-width:0;"
+        >
+
+        <button onclick="sendMessage()">Send</button>
+
+      </div>
+
       <button onclick="go('chats')">Back</button>
+
     </section>
 
     <!-- REELS -->
