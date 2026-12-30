@@ -1,4 +1,3 @@
-
 // ===== KAICHAT APP.JS =====
 
 const firebaseConfig = {
@@ -6,7 +5,7 @@ const firebaseConfig = {
   authDomain: "kaichat-bcf0b.firebaseapp.com",
   projectId: "kaichat-bcf0b",
   storageBucket: "kaichat-bcf0b.firebasestorage.app",
-  messagingSenderId: "137479605"
+  messagingSenderId: "137479605884"
 };
 
 const CLOUD_NAME = "ll8ijq0e";
