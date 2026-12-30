@@ -1,3 +1,4 @@
+
 // ===== KAICHAT APP.JS =====
 
 const firebaseConfig = {
@@ -636,6 +637,9 @@ async function openChat(chatId, name) {
   el("messageInput").value = "";
   el("messages").textContent = "Loading messages...";
 
+  if (el("chatImageInput")) el("chatImageInput").value = "";
+  if (el("chatImagePreview")) el("chatImagePreview").innerHTML = "";
+
   go("chat");
 
   const profiles = {};
@@ -736,15 +740,39 @@ async function openChat(chatId, name) {
           "font-size:12px;opacity:.85;margin-bottom:4px;font-weight:bold;";
         label.textContent = senderName;
 
-        const content = document.createElement("div");
-        content.textContent = data.text || "";
+        bubble.appendChild(label);
+
+        // SHOW CHAT IMAGE
+        if (data.imageURL) {
+          const image = document.createElement("img");
+          image.src = data.imageURL;
+          image.alt = "Shared photo";
+          image.loading = "lazy";
+          image.style.cssText =
+            "display:block;width:100%;max-width:240px;" +
+            "max-height:300px;object-fit:contain;" +
+            "border-radius:10px;margin:5px 0;";
+
+          image.onerror = () => {
+            image.alt = "Image could not be loaded";
+          };
+
+          bubble.appendChild(image);
+        }
+
+        // SHOW TEXT
+        if (data.text) {
+          const content = document.createElement("div");
+          content.textContent = data.text;
+          bubble.appendChild(content);
+        }
 
         const time = document.createElement("div");
         time.style.cssText =
           "font-size:11px;opacity:.75;text-align:right;margin-top:4px;";
         time.textContent = formatMessageTime(data.createdAt);
 
-        bubble.append(label, content, time);
+        bubble.appendChild(time);
 
         if (mine) {
           const status = document.createElement("div");
@@ -777,36 +805,141 @@ async function openChat(chatId, name) {
     });
 }
 
-// ===== SEND PRIVATE MESSAGE =====
+// ===== PRIVATE CHAT IMAGE PREVIEW =====
+
+function previewChatImage() {
+  const input = el("chatImageInput");
+  const preview = el("chatImagePreview");
+
+  if (!input || !preview) return;
+
+  preview.innerHTML = "";
+
+  const file = input.files?.[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("Sirf image select karein.");
+    input.value = "";
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    alert("Photo 10 MB se chhoti honi chahiye.");
+    input.value = "";
+    return;
+  }
+
+  const img = document.createElement("img");
+  img.alt = "Selected photo preview";
+  img.style.cssText =
+    "max-width:180px;max-height:180px;" +
+    "object-fit:contain;border-radius:12px;";
+
+  img.src = URL.createObjectURL(file);
+  preview.appendChild(img);
+}
+
+// ===== SEND PRIVATE MESSAGE OR IMAGE =====
 
 async function sendMessage() {
   if (!currentUser || !activeChatId) return;
 
   const input = el("messageInput");
+  const fileInput = el("chatImageInput");
+  const preview = el("chatImagePreview");
+
   const message = input.value.trim();
+  const file = fileInput?.files?.[0] || null;
   const chatId = activeChatId;
   const uid = currentUser.uid;
 
-  if (!message) return;
+  if (!message && !file) return;
 
   if (message.length > 1000) {
     alert("Message 1000 characters se chhota hona chahiye.");
     return;
   }
 
-  input.value = "";
+  if (file) {
+    if (!file.type.startsWith("image/")) {
+      alert("Sirf image select karein.");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert("Photo 10 MB se chhoti honi chahiye.");
+      return;
+    }
+  }
+
+  const sendButton = document.querySelector(
+    "#chat button[onclick='sendMessage()']"
+  );
+
+  if (sendButton) sendButton.disabled = true;
 
   try {
+    let imageURL = "";
+
+    // UPLOAD IMAGE TO CLOUDINARY
+    if (file) {
+      if (preview) {
+        preview.textContent = "Uploading photo...";
+      }
+
+      const form = new FormData();
+      form.append("file", file);
+      form.append("upload_preset", UPLOAD_PRESET);
+
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
+        { method: "POST", body: form }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.secure_url) {
+        throw new Error(
+          result.error?.message || "Photo upload failed."
+        );
+      }
+
+      imageURL = result.secure_url;
+    }
+
+    if (currentUser?.uid !== uid || activeChatId !== chatId) {
+      throw new Error("Chat changed. Please try again.");
+    }
+
+    const messageData = {
+      senderId: uid,
+      seenBy: [],
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+
+    if (message) {
+      messageData.text = message;
+    }
+
+    if (imageURL) {
+      messageData.imageURL = imageURL;
+    }
+
     await db.collection("chats").doc(chatId)
-      .collection("messages").add({
-        text: message,
-        senderId: uid,
-        seenBy: [],
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+      .collection("messages").add(messageData);
+
+    if (currentUser?.uid === uid && activeChatId === chatId) {
+      input.value = "";
+
+      if (fileInput) fileInput.value = "";
+      if (preview) preview.innerHTML = "";
+    }
+
   } catch (error) {
-    input.value = message;
     alert("Send failed: " + error.message);
+  } finally {
+    if (sendButton) sendButton.disabled = false;
   }
 }
 
@@ -1096,7 +1229,8 @@ async function renderChats() {
         otherUid,
         name: profile.name || "User",
         photoURL: profile.photoURL || "",
-        lastMessage: lastMessage?.text || "Start chatting",
+        lastMessage: lastMessage?.text ||
+          (lastMessage?.imageURL ? "📷 Photo" : "Start chatting"),
         time: lastMessage?.createdAt?.toMillis?.() || 0
       });
     }
@@ -1308,3 +1442,4 @@ window.loadPublicChat = loadPublicChat;
 window.sendPublicMessage = sendPublicMessage;
 window.updateMyPresence = updateMyPresence;
 window.startOnlineCount = startOnlineCount;
+window.previewChatImage = previewChatImage;
