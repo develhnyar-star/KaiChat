@@ -1,5 +1,4 @@
-
-﻿// ===== KAICHAT APP.JS =====
+// ===== KAICHAT APP.JS =====
 
 const firebaseConfig = {
   apiKey: "AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
@@ -987,6 +986,8 @@ async function sendMessage() {
       if (preview) preview.innerHTML = "";
     }
 
+    // ===== PUSH NOTIFICATION ERROR CHECK =====
+
     try {
       const idToken = await currentUser.getIdToken();
 
@@ -1006,18 +1007,34 @@ async function sendMessage() {
         }
       );
 
-      const notificationResult =
-        await notificationResponse.json();
+      const responseText = await notificationResponse.text();
 
-      if (!notificationResponse.ok) {
-        console.log("Notification error:", notificationResult);
+      let notificationResult;
+
+      try {
+        notificationResult = JSON.parse(responseText);
+      } catch (error) {
+        throw new Error(
+          "HTTP " + notificationResponse.status +
+          ": " + (responseText.slice(0, 200) || "Empty response")
+        );
+      }
+
+      if (
+        !notificationResponse.ok ||
+        notificationResult.success === false
+      ) {
+        alert(
+          "Notification Error: " +
+          (notificationResult.error || notificationResponse.status)
+        );
       } else {
         console.log("Notification request successful.");
       }
 
     } catch (notificationError) {
-      console.log(
-        "Notification request failed:",
+      alert(
+        "Notification Request Failed: " +
         notificationError.message
       );
     }
