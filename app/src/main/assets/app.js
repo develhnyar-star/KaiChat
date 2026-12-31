@@ -953,6 +953,27 @@ async function sendMessage() {
       throw new Error("Chat changed. Please try again.");
     }
 
+    // Chat document se recipient UID lena
+    const chatDoc = await db.collection("chats")
+      .doc(chatId).get();
+
+    if (!chatDoc.exists) {
+      throw new Error("Chat not found.");
+    }
+
+    const participants = chatDoc.data().participants || [];
+
+    if (!participants.includes(uid)) {
+      throw new Error("You are not a participant in this chat.");
+    }
+
+    const recipientUid = participants.find(id => id !== uid);
+
+    if (!recipientUid) {
+      throw new Error("Recipient not found.");
+    }
+
+    // Message Firestore mein save karna
     const messageData = {
       senderId: uid,
       seenBy: [],
@@ -965,6 +986,7 @@ async function sendMessage() {
     await db.collection("chats").doc(chatId)
       .collection("messages").add(messageData);
 
+    // Input clear karna
     if (currentUser?.uid === uid && activeChatId === chatId) {
       input.value = "";
 
@@ -972,102 +994,50 @@ async function sendMessage() {
       if (preview) preview.innerHTML = "";
     }
 
+    // Cloudflare Worker ko notification request
+    try {
+      const idToken = await currentUser.getIdToken();
+
+      const notificationResponse = await fetch(
+        "https://late-heart-0fdd.develhnyar.workers.dev/",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            idToken,
+            chatId,
+            recipientUid,
+            message: message || "📷 Photo"
+          })
+        }
+      );
+
+      const notificationResult =
+        await notificationResponse.json();
+
+      if (!notificationResponse.ok) {
+        console.log(
+          "Notification error:",
+          notificationResult
+        );
+      } else {
+        console.log("Notification request successful.");
+      }
+
+    } catch (notificationError) {
+      console.log(
+        "Notification request failed:",
+        notificationError.message
+      );
+    }
+
   } catch (error) {
     alert("Send failed: " + error.message);
   } finally {
     if (sendButton) sendButton.disabled = false;
   }
-}
-
-// ===== PUBLIC CHAT =====
-
-function stopPublicChatListeners() {
-  if (stopPublicMessages) {
-    stopPublicMessages();
-    stopPublicMessages = null;
-  }
-
-  if (stopOnlineCount) {
-    stopOnlineCount();
-    stopOnlineCount = null;
-  }
-}
-
-function loadPublicChat() {
-  if (!currentUser) return;
-
-  const box = el("publicMessages");
-  if (!box) return;
-
-  if (stopPublicMessages) stopPublicMessages();
-  stopPublicMessages = null;
-  box.textContent = "Loading Public Chat...";
-
-  stopPublicMessages = db.collection("publicMessages")
-    .orderBy("createdAt", "asc")
-    .limitToLast(100)
-    .onSnapshot(snapshot => {
-      if (!currentUser ||
-          !el("publicChat")?.classList.contains("active")) {
-        return;
-      }
-
-      box.innerHTML = "";
-      let lastDate = "";
-
-      snapshot.forEach(doc => {
-        const data = doc.data();
-        const dateText = formatMessageDate(data.createdAt);
-
-        if (dateText && dateText !== lastDate) {
-          box.appendChild(makeDateSeparator(dateText));
-          lastDate = dateText;
-        }
-
-        const mine = data.uid === currentUser.uid;
-
-        const row = document.createElement("div");
-        row.style.cssText =
-          "display:flex;align-items:flex-end;gap:8px;margin:12px 4px;";
-        row.style.flexDirection = mine ? "row-reverse" : "row";
-
-        const avatar = makeAvatar(
-          data.name || "User", data.photoURL || "", 36
-        );
-
-        const bubble = document.createElement("div");
-        bubble.style.cssText =
-          "padding:10px 14px;border-radius:14px;color:white;" +
-          "overflow-wrap:anywhere;max-width:78%;white-space:pre-wrap;";
-        bubble.style.background = mine ? "#075bea" : "#555";
-
-        const sender = document.createElement("div");
-        sender.style.cssText =
-          "font-size:12px;font-weight:bold;margin-bottom:4px;";
-        sender.textContent = mine ? "You" : (data.name || "User");
-
-        const message = document.createElement("div");
-        message.textContent = data.text || "";
-
-        const time = document.createElement("div");
-        time.style.cssText =
-          "font-size:11px;opacity:.8;text-align:right;margin-top:5px;";
-        time.textContent = formatMessageTime(data.createdAt);
-
-        bubble.append(sender, message, time);
-        row.append(avatar, bubble);
-        box.appendChild(row);
-      });
-
-      if (snapshot.empty) {
-        box.textContent =
-          "Public Chat mein abhi koi message nahi. Pehla message bhejein!";
-      }
-
-      box.scrollTop = box.scrollHeight;
-    }, error => {
-      box.textContent = "Public Chat Error: " + error.message;
-    });
 }
 
 // ===== SEND PUBLIC MESSAGE =====
