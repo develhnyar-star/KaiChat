@@ -1,4 +1,5 @@
-// ===== KAICHAT APP.JS =====
+
+﻿// ===== KAICHAT APP.JS =====
 
 const firebaseConfig = {
   apiKey: "AIzaSyDYahNtOgBPrbjwV9HnuQ701S8pR6aP_hw",
@@ -28,8 +29,6 @@ let presenceTimer = null;
 let chatVersion = 0;
 let pendingFcmToken = null;
 
-// ===== ELEMENT HELPER =====
-
 function el(id) {
   return document.getElementById(id);
 }
@@ -48,8 +47,6 @@ async function saveFcmToken(token) {
       fcmTokenUpdatedAt:
         firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
-
-    console.log("KaiChat FCM token saved.");
   } catch (error) {
     console.log("FCM token save error:", error.message);
   }
@@ -57,7 +54,6 @@ async function saveFcmToken(token) {
 
 window.onNativeFcmToken = function(token) {
   if (!token) return;
-
   pendingFcmToken = token;
   saveFcmToken(token);
 };
@@ -953,7 +949,6 @@ async function sendMessage() {
       throw new Error("Chat changed. Please try again.");
     }
 
-    // Chat document se recipient UID lena
     const chatDoc = await db.collection("chats")
       .doc(chatId).get();
 
@@ -973,7 +968,6 @@ async function sendMessage() {
       throw new Error("Recipient not found.");
     }
 
-    // Message Firestore mein save karna
     const messageData = {
       senderId: uid,
       seenBy: [],
@@ -986,7 +980,6 @@ async function sendMessage() {
     await db.collection("chats").doc(chatId)
       .collection("messages").add(messageData);
 
-    // Input clear karna
     if (currentUser?.uid === uid && activeChatId === chatId) {
       input.value = "";
 
@@ -994,7 +987,6 @@ async function sendMessage() {
       if (preview) preview.innerHTML = "";
     }
 
-    // Cloudflare Worker ko notification request
     try {
       const idToken = await currentUser.getIdToken();
 
@@ -1018,10 +1010,7 @@ async function sendMessage() {
         await notificationResponse.json();
 
       if (!notificationResponse.ok) {
-        console.log(
-          "Notification error:",
-          notificationResult
-        );
+        console.log("Notification error:", notificationResult);
       } else {
         console.log("Notification request successful.");
       }
@@ -1038,6 +1027,67 @@ async function sendMessage() {
   } finally {
     if (sendButton) sendButton.disabled = false;
   }
+}
+
+// ===== PUBLIC CHAT =====
+
+function stopPublicChatListeners() {
+  if (stopPublicMessages) {
+    stopPublicMessages();
+    stopPublicMessages = null;
+  }
+
+  if (stopOnlineCount) {
+    stopOnlineCount();
+    stopOnlineCount = null;
+  }
+}
+
+function loadPublicChat() {
+  if (!currentUser) return;
+
+  const box = el("publicMessages");
+  if (!box) return;
+
+  if (stopPublicMessages) {
+    stopPublicMessages();
+  }
+
+  box.textContent = "Loading messages...";
+
+  stopPublicMessages = db.collection("publicMessages")
+    .orderBy("createdAt", "asc")
+    .limit(100)
+    .onSnapshot(snapshot => {
+      box.replaceChildren();
+
+      if (snapshot.empty) {
+        box.textContent = "Abhi koi message nahi hai.";
+        return;
+      }
+
+      snapshot.forEach(doc => {
+        const data = doc.data();
+        const row = document.createElement("div");
+
+        row.style.cssText =
+          "padding:10px;margin:8px 0;border-radius:10px;" +
+          "background:#075bea;color:white;";
+
+        const name = document.createElement("strong");
+        name.textContent = data.name || "User";
+
+        const message = document.createElement("p");
+        message.textContent = data.text || "";
+
+        row.append(name, message);
+        box.appendChild(row);
+      });
+
+      box.scrollTop = box.scrollHeight;
+    }, error => {
+      box.textContent = "Error: " + error.message;
+    });
 }
 
 // ===== SEND PUBLIC MESSAGE =====
