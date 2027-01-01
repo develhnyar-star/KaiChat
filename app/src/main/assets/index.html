@@ -1,9 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
   <title>KaiChat</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -20,9 +20,11 @@
     <section id="login" class="page active">
       <h2>Welcome to KaiChat</h2>
       <p>Login to continue chatting.</p>
-      <input id="loginEmail" type="email" placeholder="Email">
-      <input id="loginPassword" type="password" placeholder="Password">
-      <button onclick="window.kaiLogin()">Login</button>
+      <input id="loginEmail" type="email"
+             placeholder="Email">
+      <input id="loginPassword" type="password"
+             placeholder="Password">
+      <button onclick="kaiLogin()">Login</button>
       <button onclick="go('signup')">Create Account</button>
       <button onclick="resetPassword()">Forgot Password?</button>
       <p id="authStatus"></p>
@@ -31,9 +33,12 @@
     <!-- SIGNUP -->
     <section id="signup" class="page">
       <h2>Create Account</h2>
-      <input id="signupName" type="text" placeholder="Your name">
-      <input id="signupEmail" type="email" placeholder="Email">
-      <input id="signupPassword" type="password" placeholder="Password">
+      <input id="signupName" type="text"
+             placeholder="Your name">
+      <input id="signupEmail" type="email"
+             placeholder="Email">
+      <input id="signupPassword" type="password"
+             placeholder="Password">
       <button onclick="createAccount()">Sign Up</button>
       <button onclick="go('login')">Back to Login</button>
     </section>
@@ -46,12 +51,57 @@
       </div>
 
       <div class="home-actions">
-        <button onclick="go('users')">👥 Find People</button>
-        <button onclick="go('publicChat')">💬 Public Chat</button>
+        <button onclick="go('users')">
+          👥 Find People
+        </button>
+        <button onclick="go('publicChat')">
+          💬 Public Chat
+        </button>
+        <button onclick="go('moments')">
+          📸 Kai Moments
+        </button>
       </div>
 
       <h3>Recent Chats</h3>
       <div id="recentChats"></div>
+    </section>
+
+    <!-- KAI MOMENTS -->
+    <section id="moments" class="page">
+      <h2>📸 Kai Moments</h2>
+      <p>Share your moments with KaiChat users.</p>
+
+      <div class="card">
+        <h3>Create Post</h3>
+
+        <textarea
+          id="momentText"
+          maxlength="1000"
+          placeholder="What's on your mind?"
+          rows="3"
+        ></textarea>
+
+        <input
+          id="momentImage"
+          type="file"
+          accept="image/*"
+          onchange="previewMomentImage()"
+        >
+
+        <div id="momentPreview"></div>
+
+        <button id="publishMomentBtn"
+                onclick="publishMoment()">
+          📤 Post Moment
+        </button>
+
+        <p id="momentStatus"></p>
+      </div>
+
+      <h3>Moments Feed</h3>
+      <div id="momentsFeed">
+        Loading moments...
+      </div>
     </section>
 
     <!-- USERS -->
@@ -68,49 +118,38 @@
 
     <!-- PUBLIC CHAT -->
     <section id="publicChat" class="page">
+
       <div style="
         display:flex;
         justify-content:space-between;
         align-items:center;
         gap:10px;
         padding:15px;
-        background:#e8f1ff;
+        background:#142c56;
         border-radius:14px;
         margin-bottom:12px;
       ">
         <div>
-          <h2 style="margin:0;color:#075bea;">👥 Public Chat</h2>
-          <p style="margin:5px 0 0;">Chat with all KaiChat users!</p>
+          <h2 style="margin:0;color:#65a7ff;">
+            👥 Public Chat
+          </h2>
+          <p>Chat with all KaiChat users!</p>
         </div>
 
-        <div id="publicOnlineCount" style="
-          background:#d4f8e5;
-          color:#087b45;
-          padding:10px;
-          border-radius:20px;
-          font-weight:bold;
-          white-space:nowrap;
-        ">
+        <div id="publicOnlineCount">
           0 Online
         </div>
       </div>
 
-      <div id="publicMessages" style="
-        height:55vh;
-        overflow-y:auto;
-        padding:10px;
-        background:#fff;
-        border-radius:12px;
-      ">
+      <div id="publicMessages">
         Loading Public Chat...
       </div>
 
-      <div style="display:flex;gap:8px;margin-top:10px;">
+      <div class="chatComposer">
         <input
           id="publicMessageInput"
           type="text"
           placeholder="Type a message..."
-          style="flex:1;min-width:0;"
         >
         <button onclick="sendPublicMessage()">Send</button>
       </div>
@@ -128,6 +167,7 @@
         color:white;
         border-radius:12px;
       ">
+
         <div id="chatHeaderAvatar" style="
           width:48px;
           height:48px;
@@ -149,7 +189,8 @@
 
       <div id="messages"></div>
 
-      <div id="chatImagePreview" style="margin-top:8px;"></div>
+      <div id="chatImagePreview"
+           style="margin-top:8px;"></div>
 
       <div style="
         display:flex;
@@ -166,10 +207,10 @@
           onchange="previewChatImage()"
         >
 
-        <button
-          type="button"
-          onclick="document.getElementById('chatImageInput').click()"
-        >📷 Photo</button>
+        <button type="button"
+          onclick="document.getElementById('chatImageInput').click()">
+          📷
+        </button>
 
         <input
           id="messageInput"
@@ -179,11 +220,9 @@
         >
 
         <button onclick="sendMessage()">Send</button>
-
       </div>
 
       <button onclick="go('chats')">Back</button>
-
     </section>
 
     <!-- REELS -->
@@ -202,7 +241,9 @@
         accept="image/*,video/*"
       >
 
-      <button onclick="uploadReel()">Upload Photo / Video</button>
+      <button onclick="uploadReel()">
+        Upload Photo / Video
+      </button>
 
       <p id="reelStatus"></p>
       <div id="reelsFeed"></div>
@@ -224,8 +265,9 @@
   <!-- BOTTOM NAVIGATION -->
   <nav id="bottomNav" class="hidden">
     <button onclick="go('home')">🏠 Home</button>
-    <button onclick="go('publicChat')">💬 Chat</button>
+    <button onclick="go('chats')">💬 Chats</button>
     <button onclick="go('users')">👥 Users</button>
+    <button onclick="go('moments')">📸 Moments</button>
     <button onclick="go('reels')">🎬 Reels</button>
     <button onclick="go('profile')">👤 Profile</button>
     <button onclick="go('settings')">⚙ Settings</button>
@@ -249,72 +291,6 @@
 
   <!-- APP JS -->
   <script src="app.js"></script>
-
-  <!-- CHAT PROFILE HEADER -->
-  <script>
-    const originalOpenChat = window.openChat;
-    let headerVersion = 0;
-
-    window.openChat = async function(chatId, name) {
-      const version = ++headerVersion;
-      const avatar = document.getElementById("chatHeaderAvatar");
-
-      avatar.textContent =
-        (name || "U").charAt(0).toUpperCase();
-
-      const chatResult = originalOpenChat(chatId, name);
-
-      try {
-        const user = firebase.auth().currentUser;
-        if (!user) return chatResult;
-
-        const firestore = firebase.firestore();
-
-        const chatDoc = await firestore.collection("chats")
-          .doc(chatId).get();
-
-        const participants =
-          chatDoc.data()?.participants || [];
-
-        const otherUid =
-          participants.find(id => id !== user.uid);
-
-        if (!otherUid) return chatResult;
-
-        const userDoc = await firestore.collection("users")
-          .doc(otherUid).get();
-
-        if (version !== headerVersion) return chatResult;
-
-        const profile = userDoc.data() || {};
-
-        if (profile.name) {
-          document.getElementById("chatName").textContent =
-            profile.name;
-        }
-
-        if (profile.photoURL) {
-          const photo = document.createElement("img");
-          photo.alt = "Profile picture";
-          photo.style.cssText =
-            "width:100%;height:100%;object-fit:cover;";
-
-          photo.onload = function() {
-            if (version === headerVersion) {
-              avatar.replaceChildren(photo);
-            }
-          };
-
-          photo.src = profile.photoURL;
-        }
-
-      } catch (error) {
-        console.log("Header error:", error.message);
-      }
-
-      return chatResult;
-    };
-  </script>
 
 </body>
 </html>
