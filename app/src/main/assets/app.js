@@ -17,6 +17,8 @@ if (!firebase.apps.length) {
 
 const auth = firebase.auth();
 const db = firebase.firestore();
+const timestamp = () =>
+  firebase.firestore.FieldValue.serverTimestamp();
 
 let currentUser = null;
 let activeChatId = null;
@@ -24,9 +26,11 @@ let stopMessages = null;
 let stopChats = null;
 let stopPublicMessages = null;
 let stopOnlineCount = null;
+let stopMoments = null;
 let presenceTimer = null;
 let chatVersion = 0;
 let pendingFcmToken = null;
+let publishingMoment = false;
 
 function el(id) {
   return document.getElementById(id);
@@ -43,11 +47,10 @@ async function saveFcmToken(token) {
   try {
     await db.collection("users").doc(currentUser.uid).set({
       fcmToken: token,
-      fcmTokenUpdatedAt:
-        firebase.firestore.FieldValue.serverTimestamp()
+      fcmTokenUpdatedAt: timestamp()
     }, { merge: true });
   } catch (error) {
-    console.log("FCM token save error:", error.message);
+    console.log("FCM token error:", error.message);
   }
 }
 
@@ -62,7 +65,7 @@ function requestNativeFcmToken() {
     try {
       window.AndroidNotifications.requestFcmToken();
     } catch (error) {
-      console.log("FCM request error:", error.message);
+      console.log(error.message);
     }
   }
 }
@@ -95,22 +98,20 @@ function makeAvatar(name, photoURL, size = 48) {
 
 // ===== MESSAGE TIME =====
 
-function formatMessageTime(timestamp) {
-  if (!timestamp || !timestamp.toDate) {
-    return "Sending...";
-  }
+function formatMessageTime(value) {
+  if (!value || !value.toDate) return "Sending...";
 
-  return timestamp.toDate().toLocaleTimeString("en-US", {
+  return value.toDate().toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
     hour12: true
   });
 }
 
-function formatMessageDate(timestamp) {
-  if (!timestamp || !timestamp.toDate) return "";
+function formatMessageDate(value) {
+  if (!value || !value.toDate) return "";
 
-  const date = timestamp.toDate();
+  const date = value.toDate();
   const today = new Date();
   const yesterday = new Date();
 
@@ -139,6 +140,39 @@ function makeDateSeparator(text) {
   return div;
 }
 
+// ===== IMAGE UPLOAD =====
+
+async function uploadImage(file) {
+  if (!file) return "";
+
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Sirf image select karo.");
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("Photo 10 MB se chhoti honi chahiye.");
+  }
+
+  const form = new FormData();
+  form.append("file", file);
+  form.append("upload_preset", UPLOAD_PRESET);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
+    { method: "POST", body: form }
+  );
+
+  const result = await response.json();
+
+  if (!response.ok || !result.secure_url) {
+    throw new Error(
+      result.error?.message || "Photo upload failed."
+    );
+  }
+
+  return result.secure_url;
+}
+
 // ===== NAVIGATION =====
 
 function go(page) {
@@ -147,6 +181,11 @@ function go(page) {
     stopMessages = null;
     activeChatId = null;
     chatVersion++;
+  }
+
+  if (page !== "moments" && stopMoments) {
+    stopMoments();
+    stopMoments = null;
   }
 
   document.querySelectorAll(".page").forEach(p => {
@@ -175,6 +214,7 @@ function go(page) {
   if (page === "profile") showProfile();
   if (page === "chats" || page === "home") renderChats();
   if (page === "reels") loadReels();
+  if (page === "moments") loadMoments();
 
   if (page === "publicChat") {
     loadPublicChat();
@@ -236,7 +276,7 @@ async function createAccount() {
       name,
       bio: "",
       photoURL: "",
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      updatedAt: timestamp()
     }, { merge: true });
 
     go("home");
@@ -288,12 +328,13 @@ async function showProfile() {
     if (currentUser?.uid !== uid) return;
 
     const data = doc.exists ? doc.data() : {};
-    box.innerHTML = "";
+    box.replaceChildren();
 
     const photo = document.createElement("img");
     photo.id = "profilePhotoPreview";
     photo.style.cssText =
-      "width:110px;height:110px;border-radius:50%;object-fit:cover;";
+      "width:110px;height:110px;border-radius:50%;" +
+      "object-fit:cover;";
 
     if (data.photoURL) {
       photo.src = data.photoURL;
@@ -345,8 +386,6 @@ async function showProfile() {
   }
 }
 
-// ===== SAVE PROFILE =====
-
 async function saveProfile() {
   if (!currentUser) return;
 
@@ -371,32 +410,14 @@ async function saveProfile() {
 
     if (file) {
       status.textContent = "Uploading photo...";
-
-      const form = new FormData();
-      form.append("file", file);
-      form.append("upload_preset", UPLOAD_PRESET);
-
-      const response = await fetch(
-        `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
-        { method: "POST", body: form }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.secure_url) {
-        throw new Error(
-          result.error?.message || "Photo upload failed."
-        );
-      }
-
-      profile.photoURL = result.secure_url;
+      profile.photoURL = await uploadImage(file);
     }
 
     if (currentUser?.uid !== uid) return;
 
     await db.collection("users").doc(uid).set({
       ...profile,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      updatedAt: timestamp()
     }, { merge: true });
 
     await user.updateProfile({ displayName: name });
@@ -539,17 +560,14 @@ async function toggleFollow(otherUid, button) {
       await batch.commit();
       button.textContent = "Follow";
     } else {
-      const timestamp =
-        firebase.firestore.FieldValue.serverTimestamp();
-
       batch.set(followingRef, {
         uid: otherUid,
-        createdAt: timestamp
+        createdAt: timestamp()
       });
 
       batch.set(followerRef, {
         uid,
-        createdAt: timestamp
+        createdAt: timestamp()
       });
 
       await batch.commit();
@@ -580,7 +598,7 @@ async function showFollowList(type) {
 
     if (currentUser?.uid !== uid) return;
 
-    box.innerHTML = "";
+    box.replaceChildren();
 
     const back = document.createElement("button");
     back.textContent = "← Back to People";
@@ -597,7 +615,6 @@ async function showFollowList(type) {
       empty.textContent = type === "followers"
         ? "Abhi koi follower nahi hai."
         : "Abhi aap kisi ko follow nahi kar rahe.";
-
       box.appendChild(empty);
       return;
     }
@@ -621,7 +638,6 @@ async function showFollowList(type) {
         "border-radius:10px;";
 
       const avatar = makeAvatar(name, data.photoURL);
-
       const label = document.createElement("span");
       label.textContent = name;
       label.style.flex = "1";
@@ -677,7 +693,9 @@ async function openChat(chatId, name) {
   el("messages").textContent = "Loading messages...";
 
   if (el("chatImageInput")) el("chatImageInput").value = "";
-  if (el("chatImagePreview")) el("chatImagePreview").innerHTML = "";
+  if (el("chatImagePreview")) {
+    el("chatImagePreview").replaceChildren();
+  }
 
   go("chat");
 
@@ -728,7 +746,7 @@ async function openChat(chatId, name) {
       ) return;
 
       const box = el("messages");
-      box.innerHTML = "";
+      box.replaceChildren();
       let lastDate = "";
 
       snapshot.forEach(doc => {
@@ -761,7 +779,8 @@ async function openChat(chatId, name) {
 
         const row = document.createElement("div");
         row.style.cssText =
-          "display:flex;align-items:flex-end;gap:8px;margin:10px 4px;";
+          "display:flex;align-items:flex-end;gap:8px;" +
+          "margin:10px 4px;";
         row.style.flexDirection = mine ? "row-reverse" : "row";
 
         const avatar = makeAvatar(
@@ -771,14 +790,15 @@ async function openChat(chatId, name) {
         const bubble = document.createElement("div");
         bubble.style.cssText =
           "padding:10px 14px;border-radius:14px;color:white;" +
-          "overflow-wrap:anywhere;max-width:75%;white-space:pre-wrap;";
+          "overflow-wrap:anywhere;max-width:75%;" +
+          "white-space:pre-wrap;";
         bubble.style.background = mine ? "#075bea" : "#555";
 
         const label = document.createElement("div");
         label.style.cssText =
-          "font-size:12px;opacity:.85;margin-bottom:4px;font-weight:bold;";
+          "font-size:12px;opacity:.85;margin-bottom:4px;" +
+          "font-weight:bold;";
         label.textContent = senderName;
-
         bubble.appendChild(label);
 
         if (data.imageURL) {
@@ -790,11 +810,6 @@ async function openChat(chatId, name) {
             "display:block;width:100%;max-width:240px;" +
             "max-height:300px;object-fit:contain;" +
             "border-radius:10px;margin:5px 0;";
-
-          image.onerror = () => {
-            image.alt = "Image could not be loaded";
-          };
-
           bubble.appendChild(image);
         }
 
@@ -806,9 +821,9 @@ async function openChat(chatId, name) {
 
         const time = document.createElement("div");
         time.style.cssText =
-          "font-size:11px;opacity:.75;text-align:right;margin-top:4px;";
+          "font-size:11px;opacity:.75;text-align:right;" +
+          "margin-top:4px;";
         time.textContent = formatMessageTime(data.createdAt);
-
         bubble.appendChild(time);
 
         if (mine) {
@@ -849,20 +864,14 @@ function previewChatImage() {
   const preview = el("chatImagePreview");
 
   if (!input || !preview) return;
-
-  preview.innerHTML = "";
+  preview.replaceChildren();
 
   const file = input.files?.[0];
   if (!file) return;
 
-  if (!file.type.startsWith("image/")) {
-    alert("Sirf image select karein.");
-    input.value = "";
-    return;
-  }
-
-  if (file.size > 10 * 1024 * 1024) {
-    alert("Photo 10 MB se chhoti honi chahiye.");
+  if (!file.type.startsWith("image/") ||
+      file.size > 10 * 1024 * 1024) {
+    alert("Sirf image select karo, maximum 10 MB.");
     input.value = "";
     return;
   }
@@ -873,11 +882,13 @@ function previewChatImage() {
     "max-width:180px;max-height:180px;" +
     "object-fit:contain;border-radius:12px;";
 
-  img.src = URL.createObjectURL(file);
+  const url = URL.createObjectURL(file);
+  img.onload = () => URL.revokeObjectURL(url);
+  img.src = url;
   preview.appendChild(img);
 }
 
-// ===== SEND PRIVATE MESSAGE OR IMAGE =====
+// ===== SEND PRIVATE MESSAGE =====
 
 async function sendMessage() {
   if (!currentUser || !activeChatId) return;
@@ -894,20 +905,8 @@ async function sendMessage() {
   if (!message && !file) return;
 
   if (message.length > 1000) {
-    alert("Message 1000 characters se chhota hona chahiye.");
+    alert("Message maximum 1000 characters ka ho.");
     return;
-  }
-
-  if (file) {
-    if (!file.type.startsWith("image/")) {
-      alert("Sirf image select karein.");
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      alert("Photo 10 MB se chhoti honi chahiye.");
-      return;
-    }
   }
 
   const sendButton = document.querySelector(
@@ -920,28 +919,8 @@ async function sendMessage() {
     let imageURL = "";
 
     if (file) {
-      if (preview) {
-        preview.textContent = "Uploading photo...";
-      }
-
-      const form = new FormData();
-      form.append("file", file);
-      form.append("upload_preset", UPLOAD_PRESET);
-
-      const response = await fetch(
-        `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
-        { method: "POST", body: form }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.secure_url) {
-        throw new Error(
-          result.error?.message || "Photo upload failed."
-        );
-      }
-
-      imageURL = result.secure_url;
+      if (preview) preview.textContent = "Uploading photo...";
+      imageURL = await uploadImage(file);
     }
 
     if (currentUser?.uid !== uid || activeChatId !== chatId) {
@@ -951,9 +930,7 @@ async function sendMessage() {
     const chatDoc = await db.collection("chats")
       .doc(chatId).get();
 
-    if (!chatDoc.exists) {
-      throw new Error("Chat not found.");
-    }
+    if (!chatDoc.exists) throw new Error("Chat not found.");
 
     const participants = chatDoc.data().participants || [];
 
@@ -963,14 +940,12 @@ async function sendMessage() {
 
     const recipientUid = participants.find(id => id !== uid);
 
-    if (!recipientUid) {
-      throw new Error("Recipient not found.");
-    }
+    if (!recipientUid) throw new Error("Recipient not found.");
 
     const messageData = {
       senderId: uid,
       seenBy: [],
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      createdAt: timestamp()
     };
 
     if (message) messageData.text = message;
@@ -981,17 +956,14 @@ async function sendMessage() {
 
     if (currentUser?.uid === uid && activeChatId === chatId) {
       input.value = "";
-
       if (fileInput) fileInput.value = "";
-      if (preview) preview.innerHTML = "";
+      if (preview) preview.replaceChildren();
     }
-
-    // ===== PUSH NOTIFICATION ERROR CHECK =====
 
     try {
       const idToken = await currentUser.getIdToken();
 
-      const notificationResponse = await fetch(
+      const response = await fetch(
         "https://late-heart-0fdd.develhnyar.workers.dev/",
         {
           method: "POST",
@@ -1007,38 +979,15 @@ async function sendMessage() {
         }
       );
 
-      const responseText = await notificationResponse.text();
+      const result = await response.json();
 
-      let notificationResult;
-
-      try {
-        notificationResult = JSON.parse(responseText);
-      } catch (error) {
-        throw new Error(
-          "HTTP " + notificationResponse.status +
-          ": " + (responseText.slice(0, 200) || "Empty response")
-        );
+      if (!response.ok || result.success === false) {
+        alert("Notification Error: " +
+          (result.error || response.status));
       }
-
-      if (
-        !notificationResponse.ok ||
-        notificationResult.success === false
-      ) {
-        alert(
-          "Notification Error: " +
-          (notificationResult.error || notificationResponse.status)
-        );
-      } else {
-        console.log("Notification request successful.");
-      }
-
-    } catch (notificationError) {
-      alert(
-        "Notification Request Failed: " +
-        notificationError.message
-      );
+    } catch (error) {
+      console.log("Notification request:", error.message);
     }
-
   } catch (error) {
     alert("Send failed: " + error.message);
   } finally {
@@ -1066,9 +1015,7 @@ function loadPublicChat() {
   const box = el("publicMessages");
   if (!box) return;
 
-  if (stopPublicMessages) {
-    stopPublicMessages();
-  }
+  if (stopPublicMessages) stopPublicMessages();
 
   box.textContent = "Loading messages...";
 
@@ -1107,8 +1054,6 @@ function loadPublicChat() {
     });
 }
 
-// ===== SEND PUBLIC MESSAGE =====
-
 async function sendPublicMessage() {
   if (!currentUser) {
     alert("Pehle login karein.");
@@ -1122,7 +1067,7 @@ async function sendPublicMessage() {
   if (!message) return;
 
   if (message.length > 1000) {
-    alert("Message 1000 characters se chhota hona chahiye.");
+    alert("Message maximum 1000 characters ka ho.");
     return;
   }
 
@@ -1141,7 +1086,7 @@ async function sendPublicMessage() {
       uid,
       name: profile.name || user.displayName || "User",
       photoURL: profile.photoURL || "",
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      createdAt: timestamp()
     });
 
     input.value = "";
@@ -1161,7 +1106,7 @@ async function updateMyPresence() {
 
   try {
     await db.collection("users").doc(uid).set({
-      lastActive: firebase.firestore.FieldValue.serverTimestamp()
+      lastActive: timestamp()
     }, { merge: true });
   } catch (error) {
     console.log("Presence Error:", error.message);
@@ -1174,10 +1119,7 @@ function startOnlineCount() {
   const countBox = el("publicOnlineCount");
   if (!countBox) return;
 
-  if (stopOnlineCount) {
-    stopOnlineCount();
-    stopOnlineCount = null;
-  }
+  if (stopOnlineCount) stopOnlineCount();
 
   const cutoff = new Date(Date.now() - 120000);
 
@@ -1189,83 +1131,9 @@ function startOnlineCount() {
       countBox.textContent = snapshot.size + " Online";
     }, error => {
       countBox.textContent = "Online count unavailable";
-      console.log("Online count error:", error.message);
+      console.log(error.message);
     });
 }
-
-// ===== AUTH STATE =====
-
-auth.onAuthStateChanged(async user => {
-  currentUser = user;
-
-  if (user) {
-    requestNativeFcmToken();
-
-    if (pendingFcmToken) {
-      saveFcmToken(pendingFcmToken);
-    }
-
-    const userRef = db.collection("users").doc(user.uid);
-
-    try {
-      const userDoc = await userRef.get();
-      if (currentUser?.uid !== user.uid) return;
-
-      if (!userDoc.exists) {
-        await userRef.set({
-          name: user.displayName || "User",
-          bio: "",
-          photoURL: "",
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
-      }
-
-      await updateMyPresence();
-      if (currentUser?.uid !== user.uid) return;
-
-      if (presenceTimer) clearInterval(presenceTimer);
-      presenceTimer = setInterval(updateMyPresence, 60000);
-
-      go("home");
-
-      if (stopChats) stopChats();
-
-      stopChats = db.collection("chats")
-        .where("participants", "array-contains", user.uid)
-        .onSnapshot(() => {
-          if (currentUser?.uid === user.uid) renderChats();
-        }, error => {
-          console.log("Chat listener:", error.message);
-        });
-
-      renderChats();
-    } catch (error) {
-      console.log("Login setup error:", error.message);
-
-      const status = el("authStatus");
-      if (status) {
-        status.textContent = "Account setup error: " + error.message;
-      }
-    }
-  } else {
-    if (stopMessages) stopMessages();
-    if (stopChats) stopChats();
-
-    stopMessages = null;
-    stopChats = null;
-    activeChatId = null;
-    chatVersion++;
-
-    stopPublicChatListeners();
-
-    if (presenceTimer) {
-      clearInterval(presenceTimer);
-      presenceTimer = null;
-    }
-
-    go("login");
-  }
-});
 
 // ===== PRIVATE CHAT LIST =====
 
@@ -1320,7 +1188,7 @@ async function renderChats() {
 
     const renderInto = target => {
       if (!target) return;
-      target.innerHTML = "";
+      target.replaceChildren();
 
       if (!chats.length) {
         target.textContent = "Abhi koi chat nahi hai.";
@@ -1379,7 +1247,7 @@ async function loadReels() {
 
     if (currentUser?.uid !== uid) return;
 
-    box.innerHTML = "";
+    box.replaceChildren();
 
     if (snapshot.empty) {
       box.textContent = "Abhi koi reel nahi hai.";
@@ -1427,7 +1295,7 @@ async function loadReels() {
   }
 }
 
-// ===== UPLOAD PHOTO OR VIDEO REEL =====
+// ===== UPLOAD REEL =====
 
 async function uploadReel() {
   if (!currentUser) return;
@@ -1483,14 +1351,13 @@ async function uploadReel() {
       uid,
       videoURL: result.secure_url,
       caption,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      createdAt: timestamp()
     });
 
     status.textContent = "Reel uploaded successfully.";
     fileInput.value = "";
 
     if (captionInput) captionInput.value = "";
-
     loadReels();
   } catch (error) {
     status.textContent = "Upload Error: " + error.message;
@@ -1498,6 +1365,444 @@ async function uploadReel() {
     fileInput.disabled = false;
   }
 }
+
+// ===== KAI MOMENTS IMAGE PREVIEW =====
+
+function previewMomentImage() {
+  const input = el("momentImage");
+  const preview = el("momentPreview");
+  const status = el("momentStatus");
+
+  if (!input || !preview) return;
+
+  preview.replaceChildren();
+  if (status) status.textContent = "";
+
+  const file = input.files?.[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    if (status) status.textContent = "Sirf image select karo.";
+    input.value = "";
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    if (status) status.textContent = "Photo maximum 10 MB ho.";
+    input.value = "";
+    return;
+  }
+
+  const img = document.createElement("img");
+  img.alt = "Moment preview";
+  img.style.cssText =
+    "width:100%;max-height:250px;object-fit:contain;" +
+    "border-radius:12px;margin:8px 0;";
+
+  const url = URL.createObjectURL(file);
+  img.onload = () => URL.revokeObjectURL(url);
+  img.src = url;
+  preview.appendChild(img);
+}
+
+// ===== PUBLISH KAI MOMENT =====
+
+async function publishMoment() {
+  if (!currentUser || publishingMoment) return;
+
+  const input = el("momentText");
+  const imageInput = el("momentImage");
+  const status = el("momentStatus");
+  const button = el("publishMomentBtn");
+  const preview = el("momentPreview");
+
+  if (!input || !status) return;
+
+  const text = input.value.trim();
+  const file = imageInput?.files?.[0] || null;
+  const uid = currentUser.uid;
+
+  if (!text && !file) {
+    status.textContent = "Text likho ya photo select karo.";
+    return;
+  }
+
+  if (text.length > 1000) {
+    status.textContent = "Text maximum 1000 characters ka ho.";
+    return;
+  }
+
+  publishingMoment = true;
+  if (button) button.disabled = true;
+  status.textContent = "Publishing...";
+
+  try {
+    let imageURL = "";
+
+    if (file) {
+      status.textContent = "Uploading photo...";
+      imageURL = await uploadImage(file);
+    }
+
+    if (currentUser?.uid !== uid) return;
+
+    const userDoc = await db.collection("users").doc(uid).get();
+    const profile = userDoc.exists ? userDoc.data() : {};
+
+    if (currentUser?.uid !== uid) return;
+
+    status.textContent = "Publishing moment...";
+
+    await db.collection("moments").add({
+      uid,
+      name: profile.name || currentUser.displayName || "User",
+      photoURL: profile.photoURL || "",
+      text,
+      imageURL,
+      createdAt: timestamp()
+    });
+
+    input.value = "";
+    if (imageInput) imageInput.value = "";
+    if (preview) preview.replaceChildren();
+
+    status.textContent = "Moment published successfully.";
+  } catch (error) {
+    status.textContent = "Moment Error: " + error.message;
+  } finally {
+    publishingMoment = false;
+    if (button) button.disabled = false;
+  }
+}
+
+// ===== LOAD KAI MOMENTS =====
+
+function loadMoments() {
+  const box = el("momentsFeed");
+  if (!box || !currentUser) return;
+
+  if (stopMoments) stopMoments();
+
+  const uid = currentUser.uid;
+  box.textContent = "Loading moments...";
+
+  stopMoments = db.collection("moments")
+    .orderBy("createdAt", "desc")
+    .limit(50)
+    .onSnapshot(snapshot => {
+      if (currentUser?.uid !== uid) return;
+
+      box.replaceChildren();
+
+      if (snapshot.empty) {
+        box.textContent = "Abhi koi moment nahi hai.";
+        return;
+      }
+
+      snapshot.forEach(doc => {
+        const data = doc.data();
+        const card = document.createElement("div");
+
+        card.style.cssText =
+          "margin:12px 0;padding:14px;border:1px solid #ddd;" +
+          "border-radius:16px;overflow:hidden;";
+
+        const header = document.createElement("div");
+        header.style.cssText =
+          "display:flex;align-items:center;gap:10px;";
+
+        const avatar = makeAvatar(
+          data.name || "User", data.photoURL, 44
+        );
+
+        const info = document.createElement("div");
+
+        const name = document.createElement("strong");
+        name.textContent = data.name || "User";
+
+        const time = document.createElement("div");
+        time.style.cssText = "font-size:12px;color:#888;";
+        time.textContent =
+          formatMessageDate(data.createdAt) + " " +
+          formatMessageTime(data.createdAt);
+
+        info.append(name, time);
+        header.append(avatar, info);
+        card.appendChild(header);
+
+        if (data.text) {
+          const text = document.createElement("p");
+          text.style.cssText =
+            "white-space:pre-wrap;overflow-wrap:anywhere;";
+          text.textContent = data.text;
+          card.appendChild(text);
+        }
+
+        if (data.imageURL) {
+          const image = document.createElement("img");
+          image.src = data.imageURL;
+          image.alt = "Kai Moment photo";
+          image.loading = "lazy";
+          image.style.cssText =
+            "width:100%;max-height:450px;object-fit:contain;" +
+            "border-radius:12px;margin:8px 0;";
+          card.appendChild(image);
+        }
+
+        const actions = document.createElement("div");
+        actions.style.cssText =
+          "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;";
+
+        const likeBtn = document.createElement("button");
+        likeBtn.textContent = "♡ Like";
+        likeBtn.onclick = () => toggleMomentLike(doc.id, likeBtn);
+
+        const commentBtn = document.createElement("button");
+        commentBtn.textContent = "💬 Comments";
+        commentBtn.onclick = () =>
+          toggleMomentComments(doc.id, commentsBox);
+
+        actions.append(likeBtn, commentBtn);
+
+        const commentsBox = document.createElement("div");
+        commentsBox.style.display = "none";
+
+        card.append(actions, commentsBox);
+        box.appendChild(card);
+
+        updateMomentLikeLabel(doc.id, likeBtn);
+      });
+    }, error => {
+      box.textContent = "Moments Error: " + error.message;
+    });
+}
+
+// ===== MOMENT LIKES =====
+
+async function updateMomentLikeLabel(momentId, button) {
+  if (!currentUser) return;
+
+  const uid = currentUser.uid;
+  const ref = db.collection("moments").doc(momentId)
+    .collection("likes");
+
+  try {
+    const [mine, all] = await Promise.all([
+      ref.doc(uid).get(),
+      ref.get()
+    ]);
+
+    if (currentUser?.uid !== uid) return;
+
+    button.textContent = mine.exists
+      ? `♥ Liked (${all.size})`
+      : `♡ Like (${all.size})`;
+  } catch (error) {
+    console.log("Likes:", error.message);
+  }
+}
+
+async function toggleMomentLike(momentId, button) {
+  if (!currentUser) return;
+
+  const uid = currentUser.uid;
+  const ref = db.collection("moments").doc(momentId)
+    .collection("likes").doc(uid);
+
+  button.disabled = true;
+
+  try {
+    const existing = await ref.get();
+
+    if (existing.exists) {
+      await ref.delete();
+    } else {
+      await ref.set({
+        uid,
+        createdAt: timestamp()
+      });
+    }
+
+    await updateMomentLikeLabel(momentId, button);
+  } catch (error) {
+    alert("Like Error: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// ===== MOMENT COMMENTS =====
+
+async function toggleMomentComments(momentId, box) {
+  if (!currentUser) return;
+
+  if (box.style.display !== "none") {
+    box.style.display = "none";
+    return;
+  }
+
+  box.style.display = "block";
+  box.textContent = "Loading comments...";
+
+  const uid = currentUser.uid;
+
+  try {
+    const ref = db.collection("moments").doc(momentId)
+      .collection("comments");
+
+    const snapshot = await ref.orderBy("createdAt", "asc")
+      .limit(100).get();
+
+    if (currentUser?.uid !== uid) return;
+
+    box.replaceChildren();
+
+    const list = document.createElement("div");
+
+    if (snapshot.empty) {
+      list.textContent = "Abhi koi comment nahi hai.";
+    }
+
+    snapshot.forEach(doc => {
+      const data = doc.data();
+      const item = document.createElement("div");
+
+      item.style.cssText =
+        "padding:8px;margin:6px 0;border-bottom:1px solid #ddd;";
+
+      const name = document.createElement("strong");
+      name.textContent = data.name || "User";
+
+      const text = document.createElement("p");
+      text.textContent = data.text || "";
+      text.style.cssText =
+        "margin:4px 0;overflow-wrap:anywhere;";
+
+      item.append(name, text);
+      list.appendChild(item);
+    });
+
+    const input = document.createElement("input");
+    input.placeholder = "Write a comment...";
+    input.maxLength = 500;
+
+    const button = document.createElement("button");
+    button.textContent = "Send Comment";
+
+    button.onclick = async () => {
+      const text = input.value.trim();
+      if (!text || !currentUser) return;
+
+      button.disabled = true;
+
+      try {
+        const user = currentUser;
+        const userDoc = await db.collection("users")
+          .doc(user.uid).get();
+
+        if (currentUser?.uid !== uid) return;
+
+        const profile = userDoc.exists ? userDoc.data() : {};
+
+        await ref.add({
+          uid: user.uid,
+          name: profile.name || user.displayName || "User",
+          text,
+          createdAt: timestamp()
+        });
+
+        input.value = "";
+
+        await toggleMomentComments(momentId, box);
+        await toggleMomentComments(momentId, box);
+      } catch (error) {
+        alert("Comment Error: " + error.message);
+      } finally {
+        button.disabled = false;
+      }
+    };
+
+    box.append(list, input, button);
+  } catch (error) {
+    box.textContent = "Comments Error: " + error.message;
+  }
+}
+
+// ===== AUTH STATE =====
+
+auth.onAuthStateChanged(async user => {
+  currentUser = user;
+
+  if (user) {
+    requestNativeFcmToken();
+
+    if (pendingFcmToken) {
+      saveFcmToken(pendingFcmToken);
+    }
+
+    const userRef = db.collection("users").doc(user.uid);
+
+    try {
+      const userDoc = await userRef.get();
+      if (currentUser?.uid !== user.uid) return;
+
+      if (!userDoc.exists) {
+        await userRef.set({
+          name: user.displayName || "User",
+          bio: "",
+          photoURL: "",
+          updatedAt: timestamp()
+        }, { merge: true });
+      }
+
+      await updateMyPresence();
+      if (currentUser?.uid !== user.uid) return;
+
+      if (presenceTimer) clearInterval(presenceTimer);
+      presenceTimer = setInterval(updateMyPresence, 60000);
+
+      go("home");
+
+      if (stopChats) stopChats();
+
+      stopChats = db.collection("chats")
+        .where("participants", "array-contains", user.uid)
+        .onSnapshot(() => {
+          if (currentUser?.uid === user.uid) renderChats();
+        }, error => {
+          console.log("Chat listener:", error.message);
+        });
+
+      renderChats();
+    } catch (error) {
+      console.log("Login setup error:", error.message);
+
+      const status = el("authStatus");
+      if (status) {
+        status.textContent = "Account setup error: " + error.message;
+      }
+    }
+  } else {
+    if (stopMessages) stopMessages();
+    if (stopChats) stopChats();
+    if (stopMoments) stopMoments();
+
+    stopMessages = null;
+    stopChats = null;
+    stopMoments = null;
+    activeChatId = null;
+    chatVersion++;
+
+    stopPublicChatListeners();
+
+    if (presenceTimer) {
+      clearInterval(presenceTimer);
+      presenceTimer = null;
+    }
+
+    go("login");
+  }
+});
 
 // ===== GLOBAL FUNCTIONS =====
 
@@ -1522,3 +1827,6 @@ window.sendPublicMessage = sendPublicMessage;
 window.updateMyPresence = updateMyPresence;
 window.startOnlineCount = startOnlineCount;
 window.previewChatImage = previewChatImage;
+window.previewMomentImage = previewMomentImage;
+window.publishMoment = publishMoment;
+window.loadMoments = loadMoments;
